@@ -106,3 +106,10 @@ export function formatConflictErrorMessage(message: string): string {
   }
   return 'Someone else changed this. Your changes are still here.';
 }
+
+/**
+ * Strips all whitespace, uppercases, and caps trip join codes at 6 characters.
+ */
+export function normalizeJoinCode(raw: string): string {
+  return raw.replace(/\s+/g, '').toUpperCase().slice(0, 6);
+}

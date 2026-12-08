@@ -14,6 +14,7 @@ import {
 } from '@/components/ui';
 import { CurrencyPicker } from '@/components/ui/CurrencyPicker';
 import { apiFetch } from '@/lib/client/api';
+import { normalizeJoinCode } from '@/lib/client/expense-ux';
 import { getMyTrips, saveTripSession, type SavedTripEntry } from '@/lib/client/storage';
 import { diffDays, todayLocal } from '@/lib/time';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
@@ -298,8 +299,7 @@ export default function LandingPage() {
                   label="6-character trip code"
                   placeholder="RAJ26A"
                   value={joinCode}
-                  maxLength={6}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  onChange={(e) => setJoinCode(normalizeJoinCode(e.target.value))}
                   className="tabular-amount uppercase tracking-widest"
                   required
                 />

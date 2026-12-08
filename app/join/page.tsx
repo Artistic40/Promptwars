@@ -13,12 +13,13 @@ import {
   Skeleton,
 } from '@/components/ui';
 import { apiFetch } from '@/lib/client/api';
+import { normalizeJoinCode } from '@/lib/client/expense-ux';
 import { saveTripSession } from '@/lib/client/storage';
 
 function JoinFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialCode = (searchParams.get('code') ?? '').toUpperCase().slice(0, 6);
+  const initialCode = normalizeJoinCode(searchParams.get('code') ?? '');
 
   const [joinCode, setJoinCode] = useState(initialCode);
   const [name, setName] = useState('');
@@ -64,8 +65,7 @@ function JoinFormInner() {
             id="invite-code"
             label="Trip code"
             value={joinCode}
-            maxLength={6}
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            onChange={(e) => setJoinCode(normalizeJoinCode(e.target.value))}
             placeholder="6-character code"
             className="tabular-amount uppercase tracking-widest"
             required

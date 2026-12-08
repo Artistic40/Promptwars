@@ -3,6 +3,7 @@ import {
   formatConflictErrorMessage,
   formatGroupedAmount,
   isDuplicateExpense,
+  normalizeJoinCode,
   sanitizeAmountInput,
   suggestCategory,
 } from '@/lib/client/expense-ux';
@@ -67,5 +68,10 @@ describe('expense UX helpers', () => {
     expect(formatConflictErrorMessage('Version mismatch on expense')).toBe(
       'Someone else changed this. Your changes are still here.',
     );
+  });
+
+  it('normalizeJoinCode strips surrounding/internal whitespace, uppercases, and caps at 6 chars', () => {
+    expect(normalizeJoinCode(' M4DA5E ')).toBe('M4DA5E');
+    expect(normalizeJoinCode(' m4 da 5e x ')).toBe('M4DA5E');
   });
 });

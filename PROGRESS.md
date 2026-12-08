@@ -583,3 +583,10 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - Added Vitest unit test in `lib/client/__tests__/expense-ux.test.ts`:
   - `formatConflictErrorMessage preserves closed-trip 409 messages and rewrites version conflicts` — PASS (1ms)
   - Full suite: `5 passed (5)`, `40 passed (40)`.
+
+## Step 6: B8 — Strip Whitespace in Join Code Inputs
+- Added `normalizeJoinCode(raw)` in `lib/client/expense-ux.ts` (`raw.replace(/\s+/g, '').toUpperCase().slice(0, 6)`).
+- Updated `#invite-code` in `app/join/page.tsx` and `#join-code` in `app/page.tsx` to use `normalizeJoinCode` (and removed `maxLength={6}` on the DOM input so pasted padded codes like `" M4DA5E "` are not truncated before `onChange` strips whitespace).
+- Added Vitest unit test in `lib/client/__tests__/expense-ux.test.ts`:
+  - `normalizeJoinCode strips surrounding/internal whitespace, uppercases, and caps at 6 chars` (`" M4DA5E "` -> `"M4DA5E"`) — PASS (1ms)
+  - Full suite: `5 passed (5)`, `41 passed (41)`.
