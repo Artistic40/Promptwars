@@ -25,6 +25,9 @@ export function getSupabaseAdmin(): SupabaseClient {
       persistSession: false,
       autoRefreshToken: false,
     },
+    global: {
+      fetch: (fetchUrl, opts) => fetch(fetchUrl, { ...opts, cache: 'no-store' }),
+    },
   });
 
   return cachedClient;

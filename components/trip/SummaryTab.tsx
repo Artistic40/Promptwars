@@ -263,7 +263,7 @@ export function SummaryTab({
                 size="sm"
                 loading={statusLoading}
                 onClick={handleReopenTrip}
-                className="bg-[var(--surface)]"
+                className="!bg-[var(--surface)]"
               >
                 Reopen
               </Button>
@@ -272,7 +272,7 @@ export function SummaryTab({
                 variant="danger-outline"
                 size="sm"
                 onClick={() => setConfirmCloseOpen(true)}
-                className="bg-[var(--surface)]"
+                className="!bg-[var(--surface)]"
               >
                 Close trip
               </Button>

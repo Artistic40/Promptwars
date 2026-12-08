@@ -49,13 +49,16 @@ export async function GET(
   if (stopsRes.error) return jsonError(stopsRes.error.message, 500);
   if (expensesRes.error) return jsonError(expensesRes.error.message, 500);
 
-  return NextResponse.json({
-    trip: auth.ctx.trip,
-    currentMember: auth.ctx.member,
-    members: membersRes.data ?? [],
-    stops: stopsRes.data ?? [],
-    expenses: expensesRes.data ?? [],
-  });
+  return NextResponse.json(
+    {
+      trip: auth.ctx.trip,
+      currentMember: auth.ctx.member,
+      members: membersRes.data ?? [],
+      stops: stopsRes.data ?? [],
+      expenses: expensesRes.data ?? [],
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 export async function PATCH(

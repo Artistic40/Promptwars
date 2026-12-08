@@ -2,12 +2,16 @@
   "name": "tripsplit",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify": "npm test && npm run build && npx tsx audit/math-audit.ts && npx tsx audit/contrast.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -203,25 +203,28 @@ export async function GET(
   }
   const travelHours = Math.round(totalTravelMinutes / 60);
 
-  return NextResponse.json({
-    trip: auth.ctx.trip,
-    totalCostMinor,
-    expenseCount: rawExpenses.length,
-    tripDays,
-    perDayAverageMinor,
-    daySubtotalsMinor,
-    topSpender,
-    biggestExpense,
-    travelMinutes: totalTravelMinutes,
-    travelHours,
-    balances,
-    rolledNets,
-    guestRollups,
-    payments: paymentsList,
-    settlements,
-    perPersonConsumedMinor: consumedByMember,
-    perPersonPaidMinor: paidByMember,
-    categoryBreakdownMinor: categoryBreakdown(moneyExpenses),
-    dayWiseTrend: dayTrend,
-  });
+  return NextResponse.json(
+    {
+      trip: auth.ctx.trip,
+      totalCostMinor,
+      expenseCount: rawExpenses.length,
+      tripDays,
+      perDayAverageMinor,
+      daySubtotalsMinor,
+      topSpender,
+      biggestExpense,
+      travelMinutes: totalTravelMinutes,
+      travelHours,
+      balances,
+      rolledNets,
+      guestRollups,
+      payments: paymentsList,
+      settlements,
+      perPersonConsumedMinor: consumedByMember,
+      perPersonPaidMinor: paidByMember,
+      categoryBreakdownMinor: categoryBreakdown(moneyExpenses),
+      dayWiseTrend: dayTrend,
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
