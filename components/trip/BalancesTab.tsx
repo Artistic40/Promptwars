@@ -41,7 +41,6 @@ export function BalancesTab({
   onRetry: () => void;
   showToast: (type: 'success' | 'error', text: string) => void;
 }) {
-  const isClosed = trip.status === 'closed';
   const isAdmin = currentMember.role === 'admin';
   const realMembers = useMemo(() => members.filter((m) => !m.is_guest), [members]);
 
@@ -311,7 +310,7 @@ export function BalancesTab({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[20px] font-bold text-[var(--ink)]">Advances</h2>
-          {!isClosed && realMembers.length >= 2 && (
+          {realMembers.length >= 2 && (
             <Button
               variant="secondary"
               size="sm"
@@ -342,7 +341,6 @@ export function BalancesTab({
             <div className="divide-y divide-[var(--border)]">
               {advances.map((p) => {
                 const canConfirm =
-                  !isClosed &&
                   p.status === 'pending' &&
                   (isAdmin || p.to_member_id === currentMember.id);
                 return (

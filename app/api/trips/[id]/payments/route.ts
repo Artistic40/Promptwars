@@ -5,7 +5,6 @@ import {
   jsonError,
   parseJsonBody,
   requireMember,
-  requireOpenTrip,
 } from '@/lib/api/auth';
 import { createPaymentSchema } from '@/lib/api/validation';
 import type { MemberRow, PaymentRow } from '@/lib/api/types';
@@ -55,11 +54,6 @@ export async function POST(
   const auth = await requireMember(id, req);
   if (!auth.ok) {
     return auth.response;
-  }
-
-  const openError = requireOpenTrip(auth.ctx.trip);
-  if (openError) {
-    return openError;
   }
 
   const parsed = await parseJsonBody(req, createPaymentSchema);

@@ -5,7 +5,6 @@ import {
   jsonError,
   parseJsonBody,
   requireMember,
-  requireOpenTrip,
 } from '@/lib/api/auth';
 import { patchPaymentSchema } from '@/lib/api/validation';
 import type { PaymentRow } from '@/lib/api/types';
@@ -38,11 +37,6 @@ export async function PATCH(
   const auth = await requireMember(existing.trip_id, req);
   if (!auth.ok) {
     return auth.response;
-  }
-
-  const openError = requireOpenTrip(auth.ctx.trip);
-  if (openError) {
-    return openError;
   }
 
   if (

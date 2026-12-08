@@ -568,3 +568,11 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   ✓ lib/time/__tests__/time.test.ts > time helpers > clampIsoDate clamps join date for past, future, and in-window trips
   (37 passed / 37 total)
   ```
+
+## Step 4: B4 — Allow Payments and Advances on Closed Trips
+- Removed `requireOpenTrip` from `app/api/trips/[id]/payments/route.ts` and `app/api/payments/[id]/route.ts`, while keeping `requireOpenTrip` on expense mutations.
+- Removed `isClosed` guards on payment/advance creation and confirmation buttons in `components/trip/BalancesTab.tsx`.
+- Added `lib/api/__tests__/closed-trip-payments.test.ts`:
+  - `POST /api/trips/[id]/payments returns 201 on a closed trip` — PASS (27ms)
+  - `POST /api/trips/[id]/expenses still returns 409 on a closed trip` — PASS (3ms)
+  - Full suite: `5 passed (5)`, `39 passed (39)`.
