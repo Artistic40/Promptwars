@@ -599,3 +599,9 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - Run 2: `status=201`, `2037ms`
   - Run 3: `status=201`, `2997ms`
   - Median `2997ms` (< 4s target).
+
+## Step 8: B9 — Persist Active Tab in URL Hash
+- Updated `components/trip/TripWorkspace.tsx` with `parseTabFromHash` and `selectTab(tab)` using `window.history.replaceState(null, '', '#<tab>')`, initial hash read on mount, and a `hashchange` listener across both desktop and mobile tab bars (`#route`, `#expenses`, `#balances`, `#people`, `#summary`).
+- Verified with Playwright against `next start -p 3100` (fresh trip `LT-B9-*`, clicked `Balances`, reloaded page):
+  - `hashAfterReload: "#balances"`
+  - Rendered `"Your net balance (Aman) ... Settlement plan Fewest transfers to settle everyone"`.

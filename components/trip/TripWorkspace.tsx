@@ -42,6 +42,11 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof MapPin }> = [
   { id: 'summary', label: 'Summary', icon: BarChart3 },
 ];
 
+function parseTabFromHash(hash: string): TabId | null {
+  const clean = hash.replace(/^#/, '') as TabId;
+  return TABS.some((t) => t.id === clean) ? clean : null;
+}
+
 export function TripWorkspace({ tripId }: { tripId: string }) {
   const [memberId, setMemberId] = useState<string | null | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<TabId>('route');
@@ -50,6 +55,23 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
   useEffect(() => {
     setMemberId(getTripMemberId(tripId));
   }, [tripId]);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const parsed = parseTabFromHash(window.location.hash);
+      if (parsed) setActiveTab(parsed);
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
+  const selectTab = useCallback((tab: TabId) => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined' && window.location.hash !== `#${tab}`) {
+      window.history.replaceState(null, '', `#${tab}`);
+    }
+  }, []);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     const id = Date.now();
@@ -248,7 +270,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => selectTab(tab.id)}
                 className={`inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-pill)] px-4 text-[14px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
@@ -344,7 +366,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={`min-h-[48px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-inner)] px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                 active
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
