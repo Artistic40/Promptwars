@@ -5,24 +5,23 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
 import {
-  Badge,
+  AmountText,
+  Avatar,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  EmptyState,
-  Modal,
+  Chip,
+  ConfirmSheet,
+  SettlementRow,
   Skeleton,
 } from '@/components/ui';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
@@ -31,22 +30,23 @@ import {
   formatDateShort,
   formatSignedCurrency,
 } from '@/lib/client/format';
-import type { MemberRow, TripRow } from '@/lib/api/types';
+import type { MemberRow, StopRow, TripRow } from '@/lib/api/types';
 
-// Strictly uses the printed-timetable palette
-const CATEGORY_COLORS = [
-  '#1F4D3A',
-  '#C4572B',
-  '#2E7D4F',
-  '#1B2430',
-  '#6B7280',
-  '#8C7A5B',
+// Strictly non-semantic palette (never red or teal)
+const CATEGORY_PALETTE = [
+  '#F2B134',
+  '#7C9EB2',
+  '#9D8CA1',
+  '#C88D55',
+  '#6B8E78',
+  '#B89B72',
 ];
 
 export function SummaryTab({
   trip,
   currentMember,
   members,
+  stops,
   summary,
   summaryError,
   memberId,
@@ -56,6 +56,7 @@ export function SummaryTab({
   trip: TripRow;
   currentMember: MemberRow;
   members: MemberRow[];
+  stops: StopRow[];
   summary: SummaryPayload | undefined;
   summaryError: unknown;
   memberId: string;
@@ -78,13 +79,16 @@ export function SummaryTab({
     [members],
   );
 
-  const categoryChartData = useMemo(() => {
-    if (!summary) return [];
+  const categoryRows = useMemo(() => {
+    if (!summary || summary.totalCostMinor <= 0) return [];
+    const total = summary.totalCostMinor;
     return Object.entries(summary.categoryBreakdownMinor)
       .filter(([, minor]) => minor > 0)
-      .map(([category, minor]) => ({
-        name: category.charAt(0).toUpperCase() + category.slice(1),
-        value: minor / 100,
+      .map(([category, minor], idx) => ({
+        category: category.charAt(0).toUpperCase() + category.slice(1),
+        minor,
+        pct: Math.round((minor / total) * 100),
+        color: CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length],
       }));
   }, [summary]);
 
@@ -96,12 +100,12 @@ export function SummaryTab({
     }));
   }, [summary]);
 
-  const paidVsConsumedData = useMemo(() => {
+  const paidVsShareData = useMemo(() => {
     if (!summary) return [];
     return members.map((m) => ({
       name: m.name,
       Paid: (summary.perPersonPaidMinor[m.id] ?? 0) / 100,
-      Consumed: (summary.perPersonConsumedMinor[m.id] ?? 0) / 100,
+      Share: (summary.perPersonConsumedMinor[m.id] ?? 0) / 100,
     }));
   }, [summary, members]);
 
@@ -115,7 +119,7 @@ export function SummaryTab({
       );
       setConfirmCloseOpen(false);
       await onRefresh();
-      showToast('success', 'Trip closed. Final summary is locked.');
+      showToast('success', 'Trip closed. Settlements are locked.');
     } catch (err) {
       showToast(
         'error',
@@ -149,22 +153,22 @@ export function SummaryTab({
   function handleShareSummary() {
     if (!summary) return;
     const lines: string[] = [
-      `${trip.name} (${trip.origin} to ${trip.destination})`,
-      `Total Trip Cost: ${formatCurrency(summary.totalCostMinor, trip.currency)}`,
+      `${trip.name} (${trip.origin} → ${trip.destination})`,
+      `Total: ${formatCurrency(summary.totalCostMinor, trip.currency)}`,
       '',
-      'Per-Person Breakdown:',
+      'Members:',
       ...members.map((m) => {
         const b = summary.balances[m.id];
         if (!b) return `- ${m.name}: 0`;
-        return `- ${m.name}: Paid ${formatCurrency(b.paidMinor, trip.currency)}, Consumed ${formatCurrency(b.consumedMinor, trip.currency)}, Net ${formatSignedCurrency(b.netMinor, trip.currency)}`;
+        return `- ${m.name}: Paid ${formatCurrency(b.paidMinor, trip.currency)}, Share ${formatCurrency(b.consumedMinor, trip.currency)}, Net ${formatSignedCurrency(b.netMinor, trip.currency)}`;
       }),
       '',
-      'Settlement Plan:',
+      'Settlement:',
       ...(summary.settlements.length === 0
         ? ['All settled.']
         : summary.settlements.map(
             (s) =>
-              `- FROM ${memberNameById.get(s.from) ?? s.from} TO ${memberNameById.get(s.to) ?? s.to}: ${formatCurrency(s.amountMinor, trip.currency)}`,
+              `- ${memberNameById.get(s.from) ?? s.from} → ${memberNameById.get(s.to) ?? s.to} ${formatCurrency(s.amountMinor, trip.currency)}`,
           )),
     ];
     navigator.clipboard?.writeText(lines.join('\n'));
@@ -177,7 +181,7 @@ export function SummaryTab({
     return (
       <Card>
         <CardContent className="py-6 space-y-3">
-          <p className="text-[14px] text-[var(--color-negative)]">
+          <p className="text-sm text-[var(--red)]">
             Could not load trip summary. Retry in a moment.
           </p>
           <Button size="sm" onClick={() => onRefresh()}>
@@ -191,247 +195,265 @@ export function SummaryTab({
   if (!summary) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-56 w-full" />
       </div>
     );
   }
 
+  const routeRecap = stops.map((s) => s.name).join(' → ');
+
   return (
-    <div className="space-y-6">
-      {/* Header & Admin controls */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-rule)] pb-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
-              {isClosed ? 'Final Trip Summary' : 'Trip Summary'}
-            </h2>
-            <Badge variant={isClosed ? 'success' : 'warning'}>
-              {isClosed ? 'Final' : 'Preview'}
-            </Badge>
-          </div>
-          <p className="text-[12px] text-[var(--text-muted)]">
-            {isClosed
-              ? 'Route and expense edits are locked.'
-              : 'Close the trip when everyone is done adding expenses.'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={handleShareSummary}>
-            {copiedSummary ? 'Copied' : 'Share summary'}
-          </Button>
-
-          {isAdmin &&
-            (isClosed ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={statusLoading}
-                onClick={handleReopenTrip}
-              >
-                Reopen trip
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => setConfirmCloseOpen(true)}>
-                Close trip
-              </Button>
-            ))}
-        </div>
-      </div>
-
-      {/* Total cost strip */}
+    <div className="space-y-5">
+      {/* Hero total + status */}
       <Card>
-        <CardContent className="p-4 flex items-baseline justify-between gap-4">
-          <div>
-            <p className="text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
-              Total Trip Cost
-            </p>
-            <p className="font-money text-[28px] font-semibold text-[var(--text-ink)] mt-0.5">
-              {formatCurrency(summary.totalCostMinor, trip.currency)}
-            </p>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="font-money text-3xl font-bold text-[var(--text)]">
+                {formatCurrency(summary.totalCostMinor, trip.currency)}
+              </p>
+              <p className="font-money text-xs text-[var(--muted)]">
+                {formatCurrency(summary.perDayAverageMinor, trip.currency)} per day
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleShareSummary}>
+              {copiedSummary ? 'Copied' : 'Share summary'}
+            </Button>
           </div>
-          <div className="text-right text-[12px] text-[var(--text-muted)]">
-            <p className="font-money">{members.length} members</p>
-            <p>
-              {formatDateShort(trip.start_date)} – {formatDateShort(trip.end_date)}
-            </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+            {isClosed ? (
+              <p className="font-money text-xs text-[var(--muted)]">
+                Closed · {formatDateShort(trip.end_date)}
+              </p>
+            ) : (
+              <p className="text-xs text-[var(--accent)]">
+                Draft · updates until the trip is closed
+              </p>
+            )}
+
+            {isAdmin &&
+              (isClosed ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={statusLoading}
+                  onClick={handleReopenTrip}
+                >
+                  Reopen
+                </Button>
+              ) : (
+                <Button
+                  variant="danger-outline"
+                  size="sm"
+                  onClick={() => setConfirmCloseOpen(true)}
+                >
+                  Close trip
+                </Button>
+              ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Ticket-stub Settlement Plan */}
-      <div className="space-y-2">
-        <h3 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
-          Settlement Plan
-        </h3>
-        {summary.settlements.length === 0 ? (
-          <EmptyState
-            title="No settlements needed"
-            description="Every member has a net balance of 0."
-          />
-        ) : (
-          <div className="space-y-2">
-            {summary.settlements.map((s, idx) => (
-              <div
-                key={`${s.from}-${s.to}-${idx}`}
-                className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-4 py-3"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[14px]">
-                  <span>
-                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
-                      FROM
-                    </span>
-                    <span className="font-semibold text-[var(--text-ink)]">
-                      {memberNameById.get(s.from) ?? s.from}
-                    </span>
-                  </span>
-                  <span>
-                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
-                      TO
-                    </span>
-                    <span className="font-semibold text-[var(--text-ink)]">
-                      {memberNameById.get(s.to) ?? s.to}
-                    </span>
-                  </span>
-                </div>
-                <div className="border-l border-dashed border-[var(--border-rule)] pl-4 shrink-0">
-                  <span className="font-money text-[20px] font-semibold text-[var(--color-primary)]">
-                    {formatCurrency(s.amountMinor, trip.currency)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Highlights: Top spender & Biggest expense */}
+      {(summary.topSpender || summary.biggestExpense) && (
+        <div className="flex flex-wrap gap-2">
+          {summary.topSpender && (
+            <Chip className="cursor-default">
+              <span className="text-[var(--muted)]">Top spender:</span>
+              <span className="text-[var(--text)]">{summary.topSpender.name}</span>
+              <AmountText
+                amountMinor={summary.topSpender.paidMinor}
+                currency={trip.currency}
+                className="text-xs"
+              />
+            </Chip>
+          )}
+          {summary.biggestExpense && (
+            <Chip className="cursor-default">
+              <span className="text-[var(--muted)]">Biggest expense:</span>
+              <span className="text-[var(--text)]">
+                {summary.biggestExpense.title}
+              </span>
+              <AmountText
+                amountMinor={summary.biggestExpense.amountMinor}
+                currency={trip.currency}
+                className="text-xs"
+              />
+            </Chip>
+          )}
+        </div>
+      )}
 
-      {/* Per-person table */}
+      {/* Route recap line */}
+      {routeRecap && (
+        <p className="text-xs text-[var(--muted)]">
+          {routeRecap} · <span className="font-money">{summary.travelHours}h travel</span>
+        </p>
+      )}
+
+      {/* Compact non-interactive settlement list */}
       <Card>
         <CardHeader>
-          <CardTitle>Per-Person Breakdown</CardTitle>
+          <CardTitle>Settlement</CardTitle>
+          <span className="font-money text-xs text-[var(--muted)]">
+            {summary.settlements.length}{' '}
+            {summary.settlements.length === 1 ? 'transfer' : 'transfers'} to settle everyone
+          </span>
         </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[14px]">
-            <thead>
-              <tr className="border-b border-[var(--border-rule)] text-left text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
-                <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 text-right font-medium">Paid</th>
-                <th className="px-4 py-2.5 text-right font-medium">Consumed</th>
-                <th className="px-4 py-2.5 text-right font-medium">Net</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-rule)]">
-              {members.map((m) => {
-                const b = summary.balances[m.id] ?? {
-                  paidMinor: 0,
-                  consumedMinor: 0,
-                  netMinor: 0,
-                };
-                return (
-                  <tr key={m.id}>
-                    <td className="px-4 py-3 font-medium text-[var(--text-ink)]">
+        <CardContent className="py-2">
+          {summary.settlements.length === 0 ? (
+            <p className="py-2 text-sm text-[var(--muted)]">All settled.</p>
+          ) : (
+            <div className="divide-y divide-[var(--border)]">
+              {summary.settlements.map((s, idx) => (
+                <SettlementRow
+                  key={`${s.from}-${s.to}-${idx}`}
+                  compact
+                  fromName={memberNameById.get(s.from) ?? s.from}
+                  toName={memberNameById.get(s.to) ?? s.to}
+                  amountMinor={s.amountMinor}
+                  currency={trip.currency}
+                />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Per-member recap rows */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Members</CardTitle>
+        </CardHeader>
+        <div className="divide-y divide-[var(--border)]">
+          {members.map((m) => {
+            const b = summary.balances[m.id] ?? {
+              paidMinor: 0,
+              consumedMinor: 0,
+              netMinor: 0,
+            };
+            return (
+              <div
+                key={m.id}
+                className="px-4 py-2.5 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Avatar name={m.name} seed={m.id} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text)] truncate">
                       {m.name}
-                    </td>
-                    <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
-                      {formatCurrency(b.paidMinor, trip.currency)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
+                    </p>
+                    <p className="font-money text-xs text-[var(--muted)]">
+                      Paid {formatCurrency(b.paidMinor, trip.currency)} · Share{' '}
                       {formatCurrency(b.consumedMinor, trip.currency)}
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-right font-money font-semibold ${
-                        b.netMinor > 0
-                          ? 'text-[var(--color-positive)]'
-                          : b.netMinor < 0
-                            ? 'text-[var(--color-negative)]'
-                            : 'text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {formatSignedCurrency(b.netMinor, trip.currency)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </p>
+                  </div>
+                </div>
+                <AmountText
+                  amountMinor={b.netMinor}
+                  currency={trip.currency}
+                  signed
+                  colored
+                  className="text-sm font-bold shrink-0"
+                />
+              </div>
+            );
+          })}
         </div>
       </Card>
 
-      {/* Charts */}
+      {/* Category stacked horizontal bar + legend */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Categories</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {categoryRows.length === 0 ? (
+            <p className="text-xs text-[var(--muted)]">No expenses yet.</p>
+          ) : (
+            <>
+              <div className="h-3 w-full rounded-full overflow-hidden flex bg-[var(--bg)]">
+                {categoryRows.map((row) => (
+                  <div
+                    key={row.category}
+                    style={{
+                      width: `${row.pct}%`,
+                      backgroundColor: row.color,
+                    }}
+                    title={`${row.category}: ${row.pct}%`}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {categoryRows.map((row) => (
+                  <div
+                    key={row.category}
+                    className="flex items-center justify-between text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: row.color }}
+                      />
+                      <span className="text-[var(--text)]">{row.category}</span>
+                    </div>
+                    <span className="font-money text-[var(--muted)]">
+                      {formatCurrency(row.minor, trip.currency)} ({row.pct}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Day-wise & Paid vs Share charts */}
       {mounted && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Category Donut */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Spending by Category</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {categoryChartData.length === 0 ? (
-                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
-                  No expenses to chart yet.
-                </p>
-              ) : (
-                <div className="h-64 w-full min-w-0">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                    <PieChart>
-                      <Pie
-                        data={categoryChartData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={52}
-                        outerRadius={80}
-                        paddingAngle={1}
-                        stroke="#FFFDF8"
-                        strokeWidth={1}
-                      >
-                        {categoryChartData.map((_, i) => (
-                          <Cell
-                            key={i}
-                            fill={CATEGORY_COLORS[i % CATEGORY_COLORS.length]}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: '12px', color: '#6B7280' }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Day-wise spending */}
           <Card>
             <CardHeader>
               <CardTitle>Day-wise Spending</CardTitle>
             </CardHeader>
             <CardContent>
               {dayTrendData.length === 0 ? (
-                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
+                <p className="py-10 text-center text-xs text-[var(--muted)]">
                   No daily spending data yet.
                 </p>
               ) : (
-                <div className="h-64 w-full min-w-0">
+                <div className="h-56 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={dayTrendData}>
-                      <CartesianGrid strokeDasharray="2 2" stroke="#D9D2C3" vertical={false} />
+                      <CartesianGrid
+                        strokeDasharray="2 2"
+                        stroke="#252B36"
+                        vertical={false}
+                      />
                       <XAxis
                         dataKey="date"
-                        tick={{ fontSize: 12, fill: '#6B7280' }}
-                        axisLine={{ stroke: '#D9D2C3' }}
+                        tick={{ fontSize: 11, fill: '#A3A9B5' }}
+                        axisLine={{ stroke: '#252B36' }}
                         tickLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        tick={{ fontSize: 11, fill: '#A3A9B5' }}
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#171C25',
+                          borderColor: '#252B36',
+                          color: '#ECE8DF',
+                          fontSize: '12px',
+                        }}
+                      />
                       <Bar
                         dataKey="amount"
                         name={`Spent (${trip.currency})`}
-                        fill="#1F4D3A"
+                        fill="#F2B134"
                         radius={[3, 3, 0, 0]}
                       />
                     </BarChart>
@@ -441,42 +463,52 @@ export function SummaryTab({
             </CardContent>
           </Card>
 
-          {/* Paid vs Consumed grouped bar */}
-          <Card className="lg:col-span-2">
+          <Card>
             <CardHeader>
-              <CardTitle>Paid vs Consumed</CardTitle>
+              <CardTitle>Paid vs Share</CardTitle>
             </CardHeader>
             <CardContent>
-              {paidVsConsumedData.length === 0 ? (
-                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
+              {paidVsShareData.length === 0 ? (
+                <p className="py-10 text-center text-xs text-[var(--muted)]">
                   No member data yet.
                 </p>
               ) : (
-                <div className="h-64 w-full min-w-0">
+                <div className="h-56 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                    <BarChart data={paidVsConsumedData}>
-                      <CartesianGrid strokeDasharray="2 2" stroke="#D9D2C3" vertical={false} />
+                    <BarChart data={paidVsShareData}>
+                      <CartesianGrid
+                        strokeDasharray="2 2"
+                        stroke="#252B36"
+                        vertical={false}
+                      />
                       <XAxis
                         dataKey="name"
-                        tick={{ fontSize: 12, fill: '#6B7280' }}
-                        axisLine={{ stroke: '#D9D2C3' }}
+                        tick={{ fontSize: 11, fill: '#A3A9B5' }}
+                        axisLine={{ stroke: '#252B36' }}
                         tickLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        tick={{ fontSize: 11, fill: '#A3A9B5' }}
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: '12px', color: '#6B7280' }} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#171C25',
+                          borderColor: '#252B36',
+                          color: '#ECE8DF',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '11px', color: '#A3A9B5' }} />
                       <Bar
                         dataKey="Paid"
-                        fill="#1F4D3A"
+                        fill="#F2B134"
                         radius={[3, 3, 0, 0]}
                       />
                       <Bar
-                        dataKey="Consumed"
-                        fill="#C4572B"
+                        dataKey="Share"
+                        fill="#7C9EB2"
                         radius={[3, 3, 0, 0]}
                       />
                     </BarChart>
@@ -488,30 +520,16 @@ export function SummaryTab({
         </div>
       )}
 
-      {/* Confirm close trip modal */}
-      <Modal
+      {/* Confirm close trip sheet */}
+      <ConfirmSheet
         open={confirmCloseOpen}
         onClose={() => setConfirmCloseOpen(false)}
+        onConfirm={handleCloseTrip}
         title="Close this trip?"
-        maxWidthClass="max-w-md"
-      >
-        <div className="space-y-4">
-          <p className="text-[14px] text-[var(--text-muted)]">
-            Closing the trip locks all route stops and expenses so the settlement plan stays fixed. You can reopen it later if needed.
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setConfirmCloseOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button loading={statusLoading} onClick={handleCloseTrip}>
-              Confirm close trip
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        message="No more expenses can be added. Settlements lock."
+        confirmLabel="Close trip"
+        loading={statusLoading}
+      />
     </div>
   );
 }

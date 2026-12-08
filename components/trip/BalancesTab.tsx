@@ -2,14 +2,17 @@
 
 import { useMemo } from 'react';
 import {
+  AmountText,
+  Avatar,
   Button,
   Card,
   CardContent,
   EmptyState,
+  SettlementRow,
   Skeleton,
 } from '@/components/ui';
 import type { SummaryPayload } from '@/lib/client/api';
-import { formatCurrency, formatSignedCurrency } from '@/lib/client/format';
+import { formatCurrency } from '@/lib/client/format';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
 export function BalancesTab({
@@ -30,11 +33,21 @@ export function BalancesTab({
     [members],
   );
 
+  const maxAbsNet = useMemo(() => {
+    if (!summary) return 1;
+    let maxVal = 1;
+    for (const b of Object.values(summary.balances)) {
+      const abs = Math.abs(b.netMinor);
+      if (abs > maxVal) maxVal = abs;
+    }
+    return maxVal;
+  }, [summary]);
+
   if (summaryError && !summary) {
     return (
       <Card>
         <CardContent className="py-6 space-y-3">
-          <p className="text-[14px] text-[var(--color-negative)]">
+          <p className="text-sm text-[var(--red)]">
             Could not load live balances. Retry in a moment.
           </p>
           <Button size="sm" onClick={onRetry}>
@@ -56,102 +69,101 @@ export function BalancesTab({
 
   return (
     <div className="space-y-6">
-      {/* Table-like balance ledger */}
+      {/* Member rows with diverging bar */}
       <div className="space-y-2">
-        <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
-          Member Balances
-        </h2>
+        <h2 className="font-serif text-xl text-[var(--text)]">Balances</h2>
         <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
-              <thead>
-                <tr className="border-b border-[var(--border-rule)] text-left text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="px-4 py-2.5 font-medium">Name</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Paid</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Consumed</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Net</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-rule)]">
-                {members.map((member) => {
-                  const b = summary.balances[member.id] ?? {
-                    memberId: member.id,
-                    paidMinor: 0,
-                    consumedMinor: 0,
-                    netMinor: 0,
-                  };
-                  return (
-                    <tr key={member.id}>
-                      <td className="px-4 py-3 font-medium text-[var(--text-ink)]">
-                        {member.name}
-                      </td>
-                      <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
-                        {formatCurrency(b.paidMinor, trip.currency)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
-                        {formatCurrency(b.consumedMinor, trip.currency)}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-money font-semibold ${
-                          b.netMinor > 0
-                            ? 'text-[var(--color-positive)]'
-                            : b.netMinor < 0
-                              ? 'text-[var(--color-negative)]'
-                              : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {formatSignedCurrency(b.netMinor, trip.currency)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="divide-y divide-[var(--border)]">
+            {members.map((member) => {
+              const b = summary.balances[member.id] ?? {
+                memberId: member.id,
+                paidMinor: 0,
+                consumedMinor: 0,
+                netMinor: 0,
+              };
+              const pct = Math.min(
+                100,
+                Math.round((Math.abs(b.netMinor) / maxAbsNet) * 100),
+              );
+
+              return (
+                <div key={member.id} className="px-4 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={member.name} seed={member.id} size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--text)] truncate">
+                          {member.name}
+                        </p>
+                        <p className="font-money text-xs text-[var(--muted)]">
+                          Paid {formatCurrency(b.paidMinor, trip.currency)} · Share{' '}
+                          {formatCurrency(b.consumedMinor, trip.currency)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <AmountText
+                      amountMinor={b.netMinor}
+                      currency={trip.currency}
+                      signed
+                      colored
+                      className="text-lg font-bold shrink-0"
+                    />
+                  </div>
+
+                  {/* Thin diverging bar centred on zero */}
+                  <div className="relative h-1.5 w-full rounded-full bg-[var(--bg)] overflow-hidden flex">
+                    <div className="w-1/2 flex justify-end">
+                      {b.netMinor < 0 && (
+                        <div
+                          className="h-full bg-[var(--red)] rounded-l-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      )}
+                    </div>
+                    <div className="w-px h-full bg-[var(--border)] shrink-0" />
+                    <div className="w-1/2 flex justify-start">
+                      {b.netMinor > 0 && (
+                        <div
+                          className="h-full bg-[var(--teal)] rounded-r-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </Card>
       </div>
 
-      {/* Ticket-stub settlement rows */}
+      {/* Settlement plan */}
       <div className="space-y-2">
-        <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
-          Who pays whom right now
-        </h2>
+        <div className="space-y-0.5">
+          <h2 className="font-serif text-xl text-[var(--text)]">
+            Settlement plan
+          </h2>
+          <p className="text-xs text-[var(--muted)]">
+            Fewest transfers to settle everyone
+          </p>
+        </div>
+
         {summary.settlements.length === 0 ? (
           <EmptyState
             title="All settled"
-            description="No payments are needed right now."
+            description="No transfers are needed right now."
           />
         ) : (
           <div className="space-y-2">
             {summary.settlements.map((s, idx) => (
-              <div
+              <SettlementRow
                 key={`${s.from}-${s.to}-${idx}`}
-                className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-4 py-3"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[14px]">
-                  <span>
-                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
-                      FROM
-                    </span>
-                    <span className="font-semibold text-[var(--text-ink)]">
-                      {memberNameById.get(s.from) ?? s.from}
-                    </span>
-                  </span>
-                  <span>
-                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
-                      TO
-                    </span>
-                    <span className="font-semibold text-[var(--text-ink)]">
-                      {memberNameById.get(s.to) ?? s.to}
-                    </span>
-                  </span>
-                </div>
-                <div className="border-l border-dashed border-[var(--border-rule)] pl-4 shrink-0">
-                  <span className="font-money text-[20px] font-semibold text-[var(--color-primary)]">
-                    {formatCurrency(s.amountMinor, trip.currency)}
-                  </span>
-                </div>
-              </div>
+                fromName={memberNameById.get(s.from) ?? s.from}
+                toName={memberNameById.get(s.to) ?? s.to}
+                amountMinor={s.amountMinor}
+                currency={trip.currency}
+              />
             ))}
           </div>
         )}

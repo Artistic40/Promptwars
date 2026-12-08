@@ -275,21 +275,20 @@ Idempotency check PASSED: first=201 (5a6c344c-6742-444f-8c84-e9ee728164f0), seco
 
 ---
 
-## Goal 3C: UI Redesign (Printed Travel-Ticket & Timetable)
+## Goal 3C: UI Redesign (Dark Editorial Timetable & Ledger)
 
 ### Summary
-- Configured CSS variables in `app/globals.css` (`#F6F1E7` paper, `#FFFDF8` surface, `#1B2430` ink, `#6B7280` muted, `#D9D2C3` border, `#1F4D3A` deep green primary, `#C4572B` terracotta accent, `#2E7D4F` positive, `#B3402A` negative).
-- Configured `Source Serif 4`, `DM Sans`, and `IBM Plex Mono` (`tabular-nums`) via `next/font/google` in `app/layout.tsx`.
-- Redesigned `components/ui/`, `app/page.tsx`, `app/join/page.tsx`, `TripWorkspace.tsx`, and all 5 trip tabs:
-  - `RouteTab.tsx`: vertical transit-line diagram with filled station dots and small-caps travel mode labels.
-  - `BalancesTab.tsx` & `SummaryTab.tsx`: table-like balance ledger with explicit `+`/`-` signs in `IBM Plex Mono`, ticket-stub settlement rows (`FROM` / `TO` with dashed divider), and palette-only Recharts charts.
-  - `ExpensesTab.tsx`, `ExpenseFormModal.tsx`, `PeopleTab.tsx`: flat 1px bordered rows, 44px mobile touch targets, bottom tab bar with text labels and thin active underline, plain copy without exclamation marks.
+- Replaced theme CSS variables in `app/globals.css`: `--bg: #0F1218`, `--surface: #171C25`, `--border: #252B36`, `--text: #ECE8DF`, `--muted: #A3A9B5`, `--accent: #F2B134`, `--teal: #3FB8AF` (positive/owed to you only), `--red: #E5594F` (negative/debts/destructive only), `--radius: 8px`.
+- Configured `Instrument Serif`, `Anonymous Pro` (`tabular-nums` for amounts, codes, dates, durations), and `DM Sans` in `app/layout.tsx`.
+- Built reusable token-driven primitives in `components/ui/`: `Avatar`, `AmountText`, `SettlementRow`, `LegPill`, `BottomSheet`, `ConfirmSheet`, `Chip`, `DayHeader`, `OverflowMenu`.
+- Updated `GET /api/trips/[id]/summary` with additive server-computed fields (`expenseCount`, `tripDays`, `perDayAverageMinor`, `daySubtotalsMinor`, `topSpender`, `biggestExpense`, `travelHours`) and `POST /api/demo` with stop timestamps & leg durations (`5h`, `2.5h`, `45m`, `6h` = `14h` total).
+- Redesigned `TripWorkspace` (2-line header, marigold-pill bottom nav with safe-area padding) and all 5 tabs (`Route`, `Expenses`, `Balances`, `People`, `Summary`).
 
 ### Verification Evidence
 
-#### Grep Check (Gradients / Purple / Indigo / Blur / `rounded-2xl`)
+#### Grep Check
 ```text
-CLEAN: zero forbidden gradient/purple/indigo/blur/rounded-2xl classes found
+CLEAN: zero forbidden classes or old cream/green hex values
 ```
 
 #### `npm test`
@@ -300,15 +299,32 @@ CLEAN: zero forbidden gradient/purple/indigo/blur/rounded-2xl classes found
 
 #### `npm run build`
 ```text
-✓ Compiled successfully in 3.6s
+✓ Compiled successfully in 4.2s
   Running TypeScript ...
-  Finished TypeScript in 7.0s ...
-  ✓ Generating static pages using 11 workers (9/9) in 621ms
+  Finished TypeScript in 6.7s ...
+  ✓ Generating static pages using 11 workers (9/9) in 488ms
 ```
 
-#### Screenshots (`docs/screenshots/`)
-Captured at `375x812` and `1280x800` with 0 console errors, 0 failed network requests (>=400), and 0 horizontal overflow:
-- Mobile (`375x812`): `375-landing.png`, `375-create-trip.png`, `375-route.png`, `375-expenses.png`, `375-add-expense.png`, `375-balances.png`, `375-people.png`, `375-summary.png`
-- Desktop (`1280x800`): `1280-landing-create.png`, `1280-route.png`, `1280-expenses.png`, `1280-add-expense.png`, `1280-balances.png`, `1280-people.png`, `1280-summary.png`
+#### `npx tsx scripts/smoke-test.ts`
+```text
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (d7f31f45-b16b-4f3b-8dd5-5a104d67d8ab), second=200 (d7f31f45-b16b-4f3b-8dd5-5a104d67d8ab)
+```
+
+#### Browser Verification (`390x844` & `1280x800`) & `docs/screenshots/`
+- Screenshots saved in `docs/screenshots/`:
+  - Mobile (`390x844`): `390-landing-create.png`, `390-route.png`, `390-expenses.png`, `390-add-expense.png`, `390-balances.png`, `390-people.png`, `390-summary.png`
+  - Desktop (`1280x800`): `1280-landing-create.png`, `1280-route.png`, `1280-expenses.png`, `1280-add-expense.png`, `1280-balances.png`, `1280-people.png`, `1280-summary.png`
+- Per-screen checks confirmed across all screens:
+  - **Console errors / failed network requests (>=400):** 0
+  - **No clipped last card by bottom nav:** Confirmed on Route, Expenses, Balances, People, and Summary at 390px.
+  - **Only one Add expense button:** Confirmed 1 marigold FAB on Expenses when Active, 0 on all other tabs and 0 when Closed.
+  - **No inline edit/trash icon clusters:** Confirmed (`⋯` OverflowMenu on Route & People; tap-to-open detail sheet on Expenses).
+  - **No ISO dates in UI text:** Confirmed 0 `YYYY-MM-DD` matches across all tabs.
+  - **Settlement plan interactive only on Balances:** Confirmed full cards on Balances and compact non-interactive list on Summary.
+  - **Close trip & Reopen flow:** Confirmed `Close trip` opens confirm sheet (`"No more expenses can be added. Settlements lock."`), closing switches header badge to `Closed` and removes Add expense FAB, and `Reopen` restores `Active` badge and Add expense FAB.
 
 

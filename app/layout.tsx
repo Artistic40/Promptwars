@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-import { DM_Sans, IBM_Plex_Mono, Source_Serif_4 } from 'next/font/google';
+import {
+  Anonymous_Pro,
+  DM_Sans,
+  Instrument_Serif,
+} from 'next/font/google';
 import './globals.css';
 
 const dmSans = DM_Sans({
@@ -7,19 +11,20 @@ const dmSans = DM_Sans({
   subsets: ['latin'],
 });
 
-const sourceSerif = Source_Serif_4({
-  variable: '--font-source-serif',
+const instrumentSerif = Instrument_Serif({
+  variable: '--font-instrument-serif',
+  weight: '400',
   subsets: ['latin'],
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: '--font-ibm-plex-mono',
-  weight: ['400', '500', '600'],
+const anonymousPro = Anonymous_Pro({
+  variable: '--font-anonymous-pro',
+  weight: ['400', '700'],
   subsets: ['latin'],
 });
 
 export const metadata: Metadata = {
-  title: 'TripSplit — Group Route & Expense Timetable',
+  title: 'TripSplit — Collaborative Group Trip Planner',
   description:
     'Multi-stop trip timetable, shared expense ledger, and deterministic settlement plan.',
 };
@@ -32,9 +37,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${sourceSerif.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${instrumentSerif.variable} ${anonymousPro.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[var(--bg-paper)] text-[var(--text-ink)] font-sans text-[14px]">
+      <body className="min-h-full bg-[var(--bg)] text-[var(--text)] font-sans text-sm">
         {children}
       </body>
     </html>

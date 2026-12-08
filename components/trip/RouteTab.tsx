@@ -1,80 +1,113 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
 import {
+  BottomSheet,
   Button,
-  EmptyState,
+  ConfirmSheet,
+  DayHeader,
   Input,
-  Modal,
+  LegPill,
+  OverflowMenu,
+  TRAVEL_MODES,
   Textarea,
 } from '@/components/ui';
-import { ApiError, apiFetch } from '@/lib/client/api';
+import { ApiError, apiFetch, type SummaryPayload } from '@/lib/client/api';
+import { formatDateShort, formatDuration } from '@/lib/client/format';
 import type { StopRow, TravelMode, TripRow } from '@/lib/api/types';
 
-const MODE_OPTIONS: Array<{ value: TravelMode; label: string }> = [
-  { value: 'car', label: 'CAB' },
-  { value: 'bus', label: 'BUS' },
-  { value: 'train', label: 'TRAIN' },
-  { value: 'flight', label: 'FLIGHT' },
-  { value: 'bike', label: 'BIKE' },
-  { value: 'walk', label: 'WALK' },
-];
-
-function formatStay(minutes: number | null): string | null {
-  if (minutes === null || minutes <= 0) return null;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
+function getStopIsoDate(stop: StopRow, fallbackDate: string): string {
+  const ts = stop.arrive_at ?? stop.depart_at;
+  if (ts && ts.length >= 10) {
+    return ts.slice(0, 10);
+  }
+  return fallbackDate;
 }
 
-function formatDateTimeShort(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+function dayNumber(startIso: string, dateIso: string): number {
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [dy, dm, dd] = dateIso.split('-').map(Number);
+  const diff = Math.floor(
+    (Date.UTC(dy, dm - 1, dd) - Date.UTC(sy, sm - 1, sd)) / 86_400_000,
+  );
+  return Math.max(1, diff + 1);
+}
+
+function legMinutes(cur: StopRow, nxt: StopRow): number | null {
+  if (!cur.depart_at || !nxt.arrive_at) return null;
+  const mins = Math.floor(
+    (new Date(nxt.arrive_at).getTime() - new Date(cur.depart_at).getTime()) /
+      60_000,
+  );
+  return mins > 0 ? mins : null;
 }
 
 export function RouteTab({
   trip,
   stops,
+  summary,
   memberId,
   onRefresh,
   showToast,
 }: {
   trip: TripRow;
   stops: StopRow[];
+  summary: SummaryPayload | undefined;
   memberId: string;
   onRefresh: () => Promise<void>;
   showToast: (type: 'success' | 'error', text: string) => void;
 }) {
   const isClosed = trip.status === 'closed';
-  const [modePickerStopId, setModePickerStopId] = useState<string | null>(null);
+  const [modePickerStop, setModePickerStop] = useState<StopRow | null>(null);
   const [busyStopId, setBusyStopId] = useState<string | null>(null);
 
-  // Add stop modal
+  // Add stop sheet
   const [addAfterStop, setAddAfterStop] = useState<StopRow | null>(null);
   const [newName, setNewName] = useState('');
   const [newStay, setNewStay] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [addLoading, setAddLoading] = useState(false);
 
-  // Edit stop modal
+  // Edit stop sheet
   const [editingStop, setEditingStop] = useState<StopRow | null>(null);
   const [editName, setEditName] = useState('');
   const [editStay, setEditStay] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
+  // Confirm delete sheet
+  const [deletingStop, setDeletingStop] = useState<StopRow | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const groupedStops = useMemo(() => {
+    const groups: Array<{
+      date: string;
+      dayNum: number;
+      items: Array<{ stop: StopRow; index: number }>;
+    }> = [];
+    let currentDate = trip.start_date;
+
+    for (let i = 0; i < stops.length; i++) {
+      const stop = stops[i];
+      const d = getStopIsoDate(stop, currentDate);
+      currentDate = d;
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.date === d) {
+        lastGroup.items.push({ stop, index: i });
+      } else {
+        groups.push({
+          date: d,
+          dayNum: dayNumber(trip.start_date, d),
+          items: [{ stop, index: i }],
+        });
+      }
+    }
+    return groups;
+  }, [stops, trip.start_date]);
+
   async function handleModeChange(stop: StopRow, mode: TravelMode) {
-    setModePickerStopId(null);
+    setModePickerStop(null);
     setBusyStopId(stop.id);
     try {
       await apiFetch(
@@ -121,19 +154,21 @@ export function RouteTab({
     }
   }
 
-  async function handleDelete(stop: StopRow) {
-    setBusyStopId(stop.id);
+  async function handleConfirmDelete() {
+    if (!deletingStop) return;
+    setDeleteLoading(true);
     try {
-      await apiFetch(`/api/stops/${stop.id}`, { method: 'DELETE' }, memberId);
+      await apiFetch(`/api/stops/${deletingStop.id}`, { method: 'DELETE' }, memberId);
+      setDeletingStop(null);
       await onRefresh();
-      showToast('success', `Removed ${stop.name} from the route.`);
+      showToast('success', `Removed ${deletingStop.name} from route.`);
     } catch (err) {
       showToast(
         'error',
         err instanceof Error ? err.message : 'Could not delete stop.',
       );
     } finally {
-      setBusyStopId(null);
+      setDeleteLoading(false);
     }
   }
 
@@ -171,7 +206,7 @@ export function RouteTab({
     }
   }
 
-  function openEditModal(stop: StopRow) {
+  function openEditSheet(stop: StopRow) {
     setEditingStop(stop);
     setEditName(stop.name);
     setEditStay(stop.stay_minutes !== null ? String(stop.stay_minutes) : '');
@@ -215,205 +250,193 @@ export function RouteTab({
 
   if (stops.length === 0) {
     return (
-      <EmptyState
-        title="No stops on this route yet"
-        description="Stops will appear here once the route is initialized."
-      />
+      <div className="py-10 flex items-center gap-3 px-4 rounded-[var(--radius)] border border-dashed border-[var(--border)]">
+        <span className="h-6 w-6 rounded-full border border-dashed border-[var(--muted)] shrink-0" />
+        <span className="text-sm text-[var(--muted)]">Add your first stop</span>
+      </div>
     );
   }
 
+  const travelHours = summary?.travelHours ?? 0;
+  const tripDays = summary?.tripDays ?? 1;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-baseline justify-between border-b border-[var(--border-rule)] pb-2">
-        <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
-          Route Timetable
-        </h2>
-        <span className="font-money text-[12px] text-[var(--text-muted)]">
-          {stops.length} stops
-        </span>
+      {/* Sticky summary line */}
+      <div className="sticky top-[68px] sm:top-[116px] z-20 bg-[var(--bg)] py-2 border-b border-[var(--border)] flex items-center justify-between">
+        <p className="font-money text-xs text-[var(--muted)]">
+          {stops.length} stops · {travelHours}h travel · {tripDays}{' '}
+          {tripDays === 1 ? 'day' : 'days'}
+        </p>
       </div>
 
-      {/* Transit-line diagram */}
-      <div className="rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-4 py-2">
-        {stops.map((stop, idx) => {
-          const isFirst = idx === 0;
-          const isLast = idx === stops.length - 1;
-          const stayLabel = formatStay(stop.stay_minutes);
-          const arriveLabel = formatDateTimeShort(stop.arrive_at);
-          const departLabel = formatDateTimeShort(stop.depart_at);
-          const modeLabel =
-            MODE_OPTIONS.find((m) => m.value === stop.mode_to_next)?.label ??
-            'SET MODE';
-          const isBusy = busyStopId === stop.id;
+      <div className="space-y-4">
+        {groupedStops.map((group) => (
+          <div key={group.date} className="space-y-2">
+            <DayHeader
+              label={`Day ${group.dayNum} · ${formatDateShort(group.date)}`}
+            />
 
-          return (
-            <div key={stop.id} className="relative pl-6">
-              {/* Vertical transit line segment */}
-              {!isLast && (
-                <div
-                  className="absolute left-[7px] top-6 bottom-0 w-[2px] bg-[var(--border-rule)]"
-                  aria-hidden="true"
-                />
-              )}
-              {!isFirst && (
-                <div
-                  className="absolute left-[7px] top-0 h-5 w-[2px] bg-[var(--border-rule)]"
-                  aria-hidden="true"
-                />
-              )}
+            <div className="space-y-0">
+              {group.items.map(({ stop, index }) => {
+                const isFirst = index === 0;
+                const isLast = index === stops.length - 1;
+                const nextStop = !isLast ? stops[index + 1] : null;
+                const stayLabel = formatDuration(stop.stay_minutes);
+                const durationMins = nextStop ? legMinutes(stop, nextStop) : null;
+                const isBusy = busyStopId === stop.id;
 
-              {/* Filled station dot */}
-              <div
-                className={`absolute left-[2px] top-5 h-3 w-3 rounded-full ${
-                  isFirst || isLast
-                    ? 'bg-[var(--color-primary)]'
-                    : 'bg-[var(--text-ink)]'
-                }`}
-                aria-hidden="true"
-              />
+                const menuItems = [
+                  {
+                    label: 'Edit',
+                    onClick: () => openEditSheet(stop),
+                  },
+                  ...(!isLast
+                    ? [
+                        {
+                          label: 'Add stop after',
+                          onClick: () => setAddAfterStop(stop),
+                        },
+                      ]
+                    : []),
+                  ...(!isFirst && !isLast
+                    ? [
+                        {
+                          label: 'Move up',
+                          disabled: index <= 1 || isBusy,
+                          onClick: () => handleMove(stop, index - 1),
+                        },
+                        {
+                          label: 'Move down',
+                          disabled: index >= stops.length - 2 || isBusy,
+                          onClick: () => handleMove(stop, index + 1),
+                        },
+                        {
+                          label: 'Delete',
+                          destructive: true,
+                          onClick: () => setDeletingStop(stop),
+                        },
+                      ]
+                    : []),
+                ];
 
-              {/* Flat stop row */}
-              <div
-                className={`py-3.5 ${
-                  !isLast ? 'border-b border-dashed border-[var(--border-rule)]' : ''
+                return (
+                  <div key={stop.id} className="relative pl-10">
+                    {/* Vertical connector line */}
+                    {!isLast && (
+                      <div
+                        className="absolute left-[15px] top-6 bottom-0 w-px bg-[var(--border)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {!isFirst && (
+                      <div
+                        className="absolute left-[15px] top-0 h-5 w-px bg-[var(--border)]"
+                        aria-hidden="true"
+                      />
+                    )}
+
+                    {/* Stop node */}
+                    <div
+                      className={`absolute flex items-center justify-center rounded-full font-money font-bold ${
+                        isLast
+                          ? 'left-[2px] top-3 h-7 w-7 bg-[var(--accent)] text-[var(--accent-ink)] text-xs'
+                          : 'left-[4px] top-3.5 h-6 w-6 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-[11px]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {index + 1}
+                    </div>
+
+                    {/* Stop card */}
+                    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <h3 className="font-serif text-xl leading-snug text-[var(--text)] truncate">
+                          {stop.name}
+                        </h3>
+                        {stop.notes && (
+                          <p className="text-xs text-[var(--muted)] truncate">
+                            {stop.notes}
+                          </p>
+                        )}
+                        {stayLabel && (
+                          <p className="font-money text-[11px] text-[var(--muted)]">
+                            Stay {stayLabel}
+                          </p>
+                        )}
+                      </div>
+
+                      {!isClosed && (
+                        <OverflowMenu
+                          items={menuItems}
+                          label={`Actions for ${stop.name}`}
+                        />
+                      )}
+                    </div>
+
+                    {/* Leg pill + "+" node on connector */}
+                    {!isLast && (
+                      <div className="py-2.5 flex items-center gap-2">
+                        <LegPill
+                          mode={stop.mode_to_next}
+                          durationMinutes={durationMins}
+                          disabled={isClosed || isBusy}
+                          onClick={() => setModePickerStop(stop)}
+                        />
+                        {!isClosed && (
+                          <button
+                            type="button"
+                            onClick={() => setAddAfterStop(stop)}
+                            aria-label={`Add stop after ${stop.name}`}
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Mode picker bottom sheet */}
+      <BottomSheet
+        open={Boolean(modePickerStop)}
+        onClose={() => setModePickerStop(null)}
+        title={`Travel mode from ${modePickerStop?.name ?? ''}`}
+        maxWidthClass="max-w-md"
+      >
+        <div className="grid grid-cols-2 gap-2">
+          {TRAVEL_MODES.map((opt) => {
+            const Icon = opt.icon;
+            const active = modePickerStop?.mode_to_next === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() =>
+                  modePickerStop && handleModeChange(modePickerStop, opt.value)
+                }
+                className={`min-h-[44px] flex items-center gap-2 rounded-[var(--radius)] border px-3 text-sm font-medium cursor-pointer ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--muted)]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <h3 className="text-[16px] font-semibold text-[var(--text-ink)]">
-                        {stop.name}
-                      </h3>
-                      <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
-                        {isFirst ? 'Origin' : isLast ? 'Destination' : `Stop ${idx + 1}`}
-                      </span>
-                      {stayLabel && (
-                        <span className="font-money text-[12px] text-[var(--text-muted)]">
-                          · {stayLabel}
-                        </span>
-                      )}
-                    </div>
+                <Icon className="h-4 w-4" strokeWidth={1.5} />
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
 
-                    {(arriveLabel || departLabel) && (
-                      <p className="font-money text-[12px] text-[var(--text-muted)]">
-                        {arriveLabel ? `Arr ${arriveLabel}` : ''}
-                        {arriveLabel && departLabel ? ' · ' : ''}
-                        {departLabel ? `Dep ${departLabel}` : ''}
-                      </p>
-                    )}
-
-                    {stop.notes && (
-                      <p className="text-[14px] text-[var(--text-muted)]">
-                        {stop.notes}
-                      </p>
-                    )}
-
-                    {!isClosed && !isLast && (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setAddAfterStop(stop)}
-                          className="inline-flex items-center gap-1 min-h-[36px] text-[12px] font-medium text-[var(--color-primary)] hover:underline cursor-pointer"
-                        >
-                          <Plus className="h-4 w-4" strokeWidth={1.5} />
-                          Add stop after
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {!isClosed && (
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isFirst || isBusy}
-                        onClick={() => handleMove(stop, idx - 1)}
-                        aria-label={`Move ${stop.name} up`}
-                      >
-                        <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isLast || isBusy}
-                        onClick={() => handleMove(stop, idx + 1)}
-                        aria-label={`Move ${stop.name} down`}
-                      >
-                        <ArrowDown className="h-4 w-4" strokeWidth={1.5} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => openEditModal(stop)}
-                        aria-label={`Edit ${stop.name}`}
-                      >
-                        <Pencil className="h-4 w-4" strokeWidth={1.5} />
-                      </Button>
-                      {!isFirst && !isLast && (
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handleDelete(stop)}
-                          aria-label={`Delete ${stop.name}`}
-                        >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Travel mode small-caps label on the transit line */}
-                {!isLast && (
-                  <div className="mt-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isClosed || isBusy}
-                      onClick={() =>
-                        setModePickerStopId(
-                          modePickerStopId === stop.id ? null : stop.id,
-                        )
-                      }
-                      className="min-h-[36px] text-[12px] font-medium uppercase tracking-widest text-[var(--color-primary)] hover:underline disabled:text-[var(--text-muted)] disabled:no-underline cursor-pointer"
-                    >
-                      {modeLabel}
-                      {stayLabel ? ` · ${stayLabel}` : ''}
-                    </button>
-
-                    {modePickerStopId === stop.id && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 rounded-[6px] border border-[var(--border-rule)] bg-[var(--bg-paper)] p-2">
-                        {MODE_OPTIONS.map((opt) => {
-                          const active = stop.mode_to_next === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => handleModeChange(stop, opt.value)}
-                              className={`min-h-[36px] rounded-[6px] border px-2.5 text-[12px] font-medium tracking-wider cursor-pointer ${
-                                active
-                                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--bg-paper)]'
-                                  : 'border-[var(--border-rule)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[#EDE6D8]'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Add stop modal */}
-      <Modal
+      {/* Add stop sheet */}
+      <BottomSheet
         open={Boolean(addAfterStop)}
         onClose={() => setAddAfterStop(null)}
         title={`Add stop after ${addAfterStop?.name ?? ''}`}
@@ -452,10 +475,10 @@ export function RouteTab({
             </Button>
           </div>
         </form>
-      </Modal>
+      </BottomSheet>
 
-      {/* Edit stop modal */}
-      <Modal
+      {/* Edit stop sheet */}
+      <BottomSheet
         open={Boolean(editingStop)}
         onClose={() => setEditingStop(null)}
         title={`Edit ${editingStop?.name ?? 'stop'}`}
@@ -491,7 +514,18 @@ export function RouteTab({
             </Button>
           </div>
         </form>
-      </Modal>
+      </BottomSheet>
+
+      {/* Delete stop confirm sheet */}
+      <ConfirmSheet
+        open={Boolean(deletingStop)}
+        onClose={() => setDeletingStop(null)}
+        onConfirm={handleConfirmDelete}
+        title={`Delete ${deletingStop?.name ?? 'stop'}?`}
+        message="This stop will be removed from the route and remaining stops will renumber."
+        confirmLabel="Delete stop"
+        loading={deleteLoading}
+      />
     </div>
   );
 }

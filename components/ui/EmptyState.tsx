@@ -17,12 +17,8 @@ export function EmptyState({
   return (
     <Card>
       <CardContent className="py-8 text-left space-y-2">
-        <p className="text-[14px] font-semibold text-[var(--text-ink)]">
-          {title}
-        </p>
-        <p className="text-[14px] text-[var(--text-muted)] max-w-md">
-          {description}
-        </p>
+        <p className="text-sm font-semibold text-[var(--text)]">{title}</p>
+        <p className="text-sm text-[var(--muted)] max-w-md">{description}</p>
         {action && <div className="pt-2">{action}</div>}
       </CardContent>
     </Card>

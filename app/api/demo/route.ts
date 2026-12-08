@@ -68,6 +68,7 @@ export async function POST() {
   const neha = members.find((m) => m.name === 'Neha')!;
 
   // Initial route: Delhi -> Udaipur, then insert Jaipur, Pushkar, and Ajmer (between Jaipur and Pushkar)
+  // Travel legs: Delhi->Jaipur 5h (train), Jaipur->Ajmer 2.5h (cab), Ajmer->Pushkar 45m (cab), Pushkar->Udaipur 6h (bus)
   const { data: baseStops, error: baseStopsError } = await supabase
     .from('stops')
     .insert([
@@ -75,15 +76,18 @@ export async function POST() {
         trip_id: trip.id,
         position: 0,
         name: 'Delhi',
+        depart_at: '2026-12-01T06:00:00Z',
         mode_to_next: 'train',
-        notes: 'Early morning train departure',
+        notes: 'Morning Shatabdi Express departure',
       },
       {
         trip_id: trip.id,
         position: 1,
         name: 'Udaipur',
+        arrive_at: '2026-12-03T14:00:00Z',
+        stay_minutes: 2880,
         mode_to_next: null,
-        notes: 'Lake Pichola & final stop',
+        notes: 'Lake Pichola & Old City',
       },
     ])
     .select('*')
@@ -102,6 +106,8 @@ export async function POST() {
       p_trip_id: trip.id,
       p_after_stop_id: delhiStop.id,
       p_name: 'Jaipur',
+      p_arrive_at: '2026-12-01T11:00:00Z',
+      p_depart_at: '2026-12-02T11:00:00Z',
       p_stay_minutes: 1440,
       p_notes: 'Amber Fort & Pink City',
     })
@@ -123,6 +129,8 @@ export async function POST() {
       p_trip_id: trip.id,
       p_after_stop_id: jaipurStop.id,
       p_name: 'Pushkar',
+      p_arrive_at: '2026-12-02T17:15:00Z',
+      p_depart_at: '2026-12-03T08:00:00Z',
       p_stay_minutes: 720,
       p_notes: 'Pushkar Lake & evening aarti',
     })
@@ -144,6 +152,8 @@ export async function POST() {
     p_trip_id: trip.id,
     p_after_stop_id: jaipurStop.id,
     p_name: 'Ajmer',
+    p_arrive_at: '2026-12-02T13:30:00Z',
+    p_depart_at: '2026-12-02T16:30:00Z',
     p_stay_minutes: 180,
     p_notes: 'Quick stopover en route to Pushkar',
   });

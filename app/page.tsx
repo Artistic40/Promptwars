@@ -17,7 +17,6 @@ import { saveTripSession } from '@/lib/client/storage';
 export default function LandingPage() {
   const router = useRouter();
 
-  // Create trip state
   const [tripName, setTripName] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -35,13 +34,11 @@ export default function LandingPage() {
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Join trip state
   const [joinCode, setJoinCode] = useState('');
   const [joinName, setJoinName] = useState('');
   const [joinLoading, setJoinLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  // Demo trip state
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
 
@@ -124,17 +121,12 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-paper)]">
-      <header className="border-b border-[var(--border-rule)] bg-[var(--bg-surface)]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
-          <div className="flex items-baseline gap-3">
-            <span className="font-serif text-[20px] font-semibold tracking-tight text-[var(--text-ink)]">
-              TripSplit
-            </span>
-            <span className="hidden sm:inline text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
-              Route &amp; Expense Ledger
-            </span>
-          </div>
+    <div className="min-h-screen bg-[var(--bg)] pb-10">
+      <header className="border-b border-[var(--border)] bg-[var(--bg)]">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+          <span className="font-serif text-2xl text-[var(--text)]">
+            TripSplit
+          </span>
           <Button
             variant="secondary"
             size="sm"
@@ -146,29 +138,24 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8 space-y-6">
-        <section className="border-b border-[var(--border-rule)] pb-5 space-y-1.5">
-          <h1 className="font-serif text-[28px] leading-tight font-semibold text-[var(--text-ink)]">
-            Group trip timetable and shared ledger
+      <main className="mx-auto max-w-4xl px-4 py-6 space-y-6">
+        <section className="border-b border-[var(--border)] pb-5 space-y-1.5">
+          <h1 className="font-serif text-3xl text-[var(--text)]">
+            Plan the route and split every expense fairly
           </h1>
-          <p className="text-[14px] text-[var(--text-muted)] max-w-2xl">
-            Track stops, split expenses by who was actually on the trip each day, and settle in minimal payments.
+          <p className="text-sm text-[var(--muted)] max-w-2xl">
+            Track stops, respect late joiners and early leavers, and settle up in the fewest transfers.
           </p>
           {demoError && (
-            <p className="pt-1 text-[12px] text-[var(--color-negative)]">
-              {demoError}
-            </p>
+            <p className="pt-1 text-xs text-[var(--red)]">{demoError}</p>
           )}
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-          {/* Create Trip Form */}
+          {/* Create Trip */}
           <Card className="lg:col-span-3">
             <CardHeader>
               <CardTitle>Create a trip</CardTitle>
-              <span className="text-[12px] text-[var(--text-muted)]">
-                New ledger
-              </span>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateTrip} className="space-y-4">
@@ -222,11 +209,11 @@ export default function LandingPage() {
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
                   >
-                    <option value="INR">INR</option>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                    <option value="JPY">JPY</option>
+                    <option value="INR">INR (₹)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="JPY">JPY (¥)</option>
                   </Select>
                 </div>
                 <Input
@@ -239,7 +226,7 @@ export default function LandingPage() {
                   required
                 />
                 {createError && (
-                  <p className="rounded-[6px] border border-[var(--color-negative)] bg-[#F7E9E6] px-3 py-2 text-[12px] text-[var(--color-negative)]">
+                  <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
                     {createError}
                   </p>
                 )}
@@ -254,9 +241,6 @@ export default function LandingPage() {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Join with code</CardTitle>
-              <span className="text-[12px] text-[var(--text-muted)]">
-                Existing trip
-              </span>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleJoinTrip} className="space-y-4">
@@ -267,7 +251,7 @@ export default function LandingPage() {
                   value={joinCode}
                   maxLength={6}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  className="font-mono uppercase tracking-widest"
+                  className="font-money uppercase tracking-widest"
                   required
                 />
                 <Input
@@ -280,7 +264,7 @@ export default function LandingPage() {
                   required
                 />
                 {joinError && (
-                  <p className="rounded-[6px] border border-[var(--color-negative)] bg-[#F7E9E6] px-3 py-2 text-[12px] text-[var(--color-negative)]">
+                  <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
                     {joinError}
                   </p>
                 )}

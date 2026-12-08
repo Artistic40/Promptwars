@@ -1,29 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #F6F1E7;
-  --bg-surface: #FFFDF8;
-  --text-ink: #1B2430;
-  --text-muted: #6B7280;
-  --border-rule: #D9D2C3;
-  --color-primary: #1F4D3A;
-  --color-accent: #C4572B;
-  --color-positive: #2E7D4F;
-  --color-negative: #B3402A;
+  --bg: #0F1218;
+  --surface: #171C25;
+  --border: #252B36;
+  --text: #ECE8DF;
+  --muted: #A3A9B5;
+  --accent: #F2B134;
+  --accent-ink: #0F1218;
+  --teal: #3FB8AF;
+  --red: #E5594F;
+  --radius: 8px;
 }
 
 @theme inline {
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-source-serif), Georgia, serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-anonymous-pro), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background-color: var(--bg-paper);
-  color: var(--text-ink);
+  background-color: var(--bg);
+  color: var(--text);
 }
 
 .font-money {
-  font-family: var(--font-ibm-plex-mono), ui-monospace, monospace;
+  font-family: var(--font-anonymous-pro), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-edge-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 12px, black calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black 12px, black calc(100% - 12px), transparent 100%);
 }

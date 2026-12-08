@@ -65,7 +65,7 @@ function JoinFormInner() {
             maxLength={6}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             placeholder="6-character code"
-            className="font-mono uppercase tracking-widest"
+            className="font-money uppercase tracking-widest"
             required
           />
           <Input
@@ -78,7 +78,7 @@ function JoinFormInner() {
             required
           />
           {error && (
-            <p className="rounded-[6px] border border-[var(--color-negative)] bg-[#F7E9E6] px-3 py-2 text-[12px] text-[var(--color-negative)]">
+            <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
               {error}
             </p>
           )}
@@ -88,7 +88,7 @@ function JoinFormInner() {
           <div className="pt-1">
             <Link
               href="/"
-              className="text-[12px] text-[var(--color-primary)] hover:underline"
+              className="text-xs text-[var(--accent)] hover:underline"
             >
               Return to home
             </Link>
@@ -101,9 +101,9 @@ function JoinFormInner() {
 
 export default function JoinPage() {
   return (
-    <div className="min-h-screen bg-[var(--bg-paper)] px-4 py-8">
+    <div className="min-h-screen bg-[var(--bg)] px-4 py-8">
       <div className="mx-auto max-w-md space-y-6">
-        <Link href="/" className="inline-block font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+        <Link href="/" className="inline-block font-serif text-2xl text-[var(--text)]">
           TripSplit
         </Link>
         <Suspense fallback={<Skeleton className="h-72 w-full max-w-md" />}>

@@ -66,6 +66,20 @@ export interface TripPayload {
 export interface SummaryPayload {
   trip: TripRow;
   totalCostMinor: number;
+  expenseCount: number;
+  tripDays: number;
+  perDayAverageMinor: number;
+  daySubtotalsMinor: Record<string, number>;
+  topSpender: { memberId: string; name: string; paidMinor: number } | null;
+  biggestExpense: {
+    id: string;
+    title: string;
+    amountMinor: number;
+    expenseDate: string;
+    paidByName: string;
+  } | null;
+  travelMinutes: number;
+  travelHours: number;
   balances: Record<string, MemberBalance>;
   settlements: Settlement[];
   perPersonConsumedMinor: Record<string, number>;

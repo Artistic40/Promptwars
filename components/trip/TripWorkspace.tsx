@@ -4,6 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import {
+  BarChart3,
+  MapPin,
+  Receipt,
+  Scale,
+  Users,
+} from 'lucide-react';
+import {
   Badge,
   Button,
   Card,
@@ -17,7 +24,7 @@ import {
   type SummaryPayload,
   type TripPayload,
 } from '@/lib/client/api';
-import { formatDateShort } from '@/lib/client/format';
+import { formatDateRange, getCurrencySymbol } from '@/lib/client/format';
 import { getTripMemberId } from '@/lib/client/storage';
 import { RouteTab } from './RouteTab';
 import { ExpensesTab } from './ExpensesTab';
@@ -27,12 +34,12 @@ import { SummaryTab } from './SummaryTab';
 
 type TabId = 'route' | 'expenses' | 'balances' | 'people' | 'summary';
 
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'route', label: 'Route' },
-  { id: 'expenses', label: 'Expenses' },
-  { id: 'balances', label: 'Balances' },
-  { id: 'people', label: 'People' },
-  { id: 'summary', label: 'Summary' },
+const TABS: Array<{ id: TabId; label: string; icon: typeof MapPin }> = [
+  { id: 'route', label: 'Route', icon: MapPin },
+  { id: 'expenses', label: 'Expenses', icon: Receipt },
+  { id: 'balances', label: 'Balances', icon: Scale },
+  { id: 'people', label: 'People', icon: Users },
+  { id: 'summary', label: 'Summary', icon: BarChart3 },
 ];
 
 export function TripWorkspace({ tripId }: { tripId: string }) {
@@ -82,7 +89,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
   if (memberId === undefined || (memberId && tripLoading && !tripData)) {
     return (
-      <div className="min-h-screen bg-[var(--bg-paper)]">
+      <div className="min-h-screen bg-[var(--bg)]">
         <TripSkeleton />
       </div>
     );
@@ -90,14 +97,14 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
   if (!memberId) {
     return (
-      <div className="min-h-screen bg-[var(--bg-paper)] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
         <Card className="max-w-md w-full">
           <CardContent className="py-6 space-y-4">
             <div className="space-y-1">
-              <h1 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+              <h1 className="font-serif text-xl text-[var(--text)]">
                 Join this trip to view it
               </h1>
-              <p className="text-[14px] text-[var(--text-muted)]">
+              <p className="text-sm text-[var(--muted)]">
                 No member session was found on this device. Join with your 6-character trip code or return home.
               </p>
             </div>
@@ -117,13 +124,13 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
   if (tripError && !tripData) {
     return (
-      <div className="min-h-screen bg-[var(--bg-paper)] flex items-center justify-center px-4">
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4">
         <Card className="max-w-md w-full">
           <CardContent className="py-6 space-y-3">
-            <h1 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+            <h1 className="font-serif text-xl text-[var(--text)]">
               Could not load trip
             </h1>
-            <p className="text-[14px] text-[var(--color-negative)]">
+            <p className="text-sm text-[var(--red)]">
               {tripError instanceof Error
                 ? tripError.message
                 : 'Request failed. Try reloading the trip.'}
@@ -144,61 +151,52 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
   const { trip, currentMember, members, stops, expenses } = tripData;
   const isClosed = trip.status === 'closed';
+  const currencySym = getCurrencySymbol(trip.currency).trim();
 
   return (
-    <div className="min-h-screen bg-[var(--bg-paper)] pb-20 sm:pb-10">
-      {/* Top header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-rule)] bg-[var(--bg-surface)]">
-        <div className="mx-auto max-w-4xl px-4 py-3 flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Link
-                href="/"
-                className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-ink)]"
-              >
-                TripSplit
-              </Link>
-              <span className="text-[var(--border-rule)]">/</span>
-              <Badge variant={isClosed ? 'neutral' : 'success'}>
-                {isClosed ? 'Closed' : 'Open'}
-              </Badge>
-            </div>
-            <h1 className="truncate font-serif text-[20px] sm:text-[24px] font-semibold text-[var(--text-ink)]">
+    <div className="min-h-screen bg-[var(--bg)] pb-[calc(84px+env(safe-area-inset-bottom))] sm:pb-12">
+      {/* 2-line Header */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]">
+        <div className="mx-auto max-w-4xl px-4 py-3 space-y-0.5">
+          {/* Line 1: Trip name (serif) + status badge */}
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="truncate font-serif text-2xl leading-tight text-[var(--text)]">
               {trip.name}
             </h1>
-            <p className="truncate text-[12px] text-[var(--text-muted)]">
-              {trip.origin} to {trip.destination} · {formatDateShort(trip.start_date)} –{' '}
-              {formatDateShort(trip.end_date)} ·{' '}
-              <span className="font-money">{trip.currency}</span>
-            </p>
-          </div>
-
-          <div className="shrink-0 pt-1">
-            <Badge variant={currentMember.role === 'admin' ? 'primary' : 'neutral'}>
-              {currentMember.name}
-              {currentMember.role === 'admin' ? ' · Admin' : ''}
+            <Badge variant={isClosed ? 'neutral' : 'accent'}>
+              {isClosed ? 'Closed' : 'Active'}
             </Badge>
           </div>
+          {/* Line 2: Origin -> Destination · Dec 1-6 · ₹ */}
+          <p className="truncate text-xs text-[var(--muted)]">
+            {trip.origin} → {trip.destination} ·{' '}
+            <span className="font-money">
+              {formatDateRange(trip.start_date, trip.end_date)}
+            </span>{' '}
+            · <span className="font-money">{currencySym}</span>
+          </p>
         </div>
 
-        {/* Desktop top tabs */}
+        {/* Desktop top nav */}
         <nav
-          className="hidden sm:flex mx-auto max-w-4xl px-4 gap-6 border-t border-[var(--border-rule)]"
+          className="hidden sm:flex mx-auto max-w-4xl px-4 py-2 gap-2 border-t border-[var(--border)]"
           aria-label="Trip sections"
         >
           {TABS.map((tab) => {
+            const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[44px] text-[14px] font-medium border-b-2 transition-colors cursor-pointer ${
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'border-[var(--color-primary)] text-[var(--color-primary)]'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--muted)] hover:text-[var(--text)]'
                 }`}
               >
+                <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
                 {tab.label}
               </button>
             );
@@ -207,11 +205,12 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
       </header>
 
       {/* Main tab content */}
-      <main className="mx-auto max-w-4xl px-4 py-5">
+      <main className="mx-auto max-w-4xl px-4 py-4">
         {activeTab === 'route' && (
           <RouteTab
             trip={trip}
             stops={stops}
+            summary={summaryData}
             memberId={memberId}
             onRefresh={refreshAll}
             showToast={showToast}
@@ -224,6 +223,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             currentMember={currentMember}
             members={members}
             expenses={expenses}
+            summary={summaryData}
             memberId={memberId}
             onRefresh={refreshAll}
             showToast={showToast}
@@ -245,6 +245,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             trip={trip}
             currentMember={currentMember}
             members={members}
+            summary={summaryData}
             memberId={memberId}
             onRefresh={refreshAll}
             showToast={showToast}
@@ -256,6 +257,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             trip={trip}
             currentMember={currentMember}
             members={members}
+            stops={stops}
             summary={summaryData}
             summaryError={summaryError}
             memberId={memberId}
@@ -265,25 +267,37 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
         )}
       </main>
 
-      {/* Mobile bottom tab bar: text labels with thin active underline */}
+      {/* Mobile bottom nav */}
       <nav
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border-rule)] bg-[var(--bg-surface)] grid grid-cols-5"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--bg)] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 px-1 py-1.5"
         aria-label="Mobile trip navigation"
       >
         {TABS.map((tab) => {
+          const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[44px] flex items-center justify-center text-[12px] font-medium border-t-2 cursor-pointer ${
-                active
-                  ? 'border-[var(--color-primary)] text-[var(--color-primary)]'
-                  : 'border-transparent text-[var(--text-muted)]'
-              }`}
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
-              {tab.label}
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--muted)]'
+                }`}
+              >
+                <Icon className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <span
+                className={`text-[10px] font-medium ${
+                  active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+                }`}
+              >
+                {tab.label}
+              </span>
             </button>
           );
         })}
