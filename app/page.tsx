@@ -13,6 +13,7 @@ import {
 } from '@/components/ui';
 import { apiFetch } from '@/lib/client/api';
 import { saveTripSession } from '@/lib/client/storage';
+import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
 
 export default function LandingPage() {
   const router = useRouter();
@@ -246,8 +247,8 @@ export default function LandingPage() {
           </Card>
 
           {/* Join with code */}
-          <Card className="lg:col-span-2 bg-[var(--blue)] border-[var(--border)]">
-            <CardHeader className="border-[var(--ink)]/10">
+          <Card className="lg:col-span-2 bg-[var(--elevated)] border-[var(--border)]">
+            <CardHeader className="border-[var(--border)]">
               <CardTitle>Join with code</CardTitle>
             </CardHeader>
             <CardContent>
@@ -272,7 +273,7 @@ export default function LandingPage() {
                   required
                 />
                 {joinError && (
-                  <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
+                  <p className="rounded-[var(--radius-inner)] border border-[var(--negative)] bg-[var(--negative-bg)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative)]">
                     {joinError}
                   </p>
                 )}
@@ -280,7 +281,7 @@ export default function LandingPage() {
                   type="submit"
                   variant="secondary"
                   loading={joinLoading}
-                  className="w-full bg-[var(--surface)]"
+                  className="w-full"
                 >
                   Join trip
                 </Button>
@@ -288,6 +289,13 @@ export default function LandingPage() {
             </CardContent>
           </Card>
         </div>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 pb-6">
+          <span className="text-[14px] font-medium text-[var(--muted)]">
+            Appearance
+          </span>
+          <ThemeSwitcher compact />
+        </footer>
       </main>
     </div>
   );

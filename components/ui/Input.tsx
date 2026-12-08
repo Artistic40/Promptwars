@@ -14,7 +14,7 @@ interface FieldWrapperProps {
 }
 
 const baseInputClass =
-  'w-full min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[16px] text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:bg-[var(--blue)]/50 disabled:text-[var(--muted)]';
+  'w-full min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 text-[16px] text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:bg-[var(--elevated)]/50 disabled:text-[var(--muted)]';
 
 export function Input({
   label,
@@ -33,10 +33,10 @@ export function Input({
       )}
       <input
         id={id}
-        className={`${baseInputClass} ${error ? 'border-[var(--negative-text)]' : ''} ${className}`}
+        className={`${baseInputClass} ${error ? 'border-[var(--negative)]' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="text-[14px] text-[var(--negative-text)]">{error}</p>}
+      {error && <p className="text-[14px] text-[var(--negative)]">{error}</p>}
       {!error && hint && <p className="text-[14px] text-[var(--muted)]">{hint}</p>}
     </div>
   );
@@ -60,12 +60,12 @@ export function Select({
       )}
       <select
         id={id}
-        className={`${baseInputClass} ${error ? 'border-[var(--negative-text)]' : ''} ${className}`}
+        className={`${baseInputClass} ${error ? 'border-[var(--negative)]' : ''} ${className}`}
         {...props}
       >
         {children}
       </select>
-      {error && <p className="text-[14px] text-[var(--negative-text)]">{error}</p>}
+      {error && <p className="text-[14px] text-[var(--negative)]">{error}</p>}
       {!error && hint && <p className="text-[14px] text-[var(--muted)]">{hint}</p>}
     </div>
   );
@@ -88,10 +88,10 @@ export function Textarea({
       )}
       <textarea
         id={id}
-        className={`${baseInputClass} min-h-[88px] ${error ? 'border-[var(--negative-text)]' : ''} ${className}`}
+        className={`${baseInputClass} min-h-[88px] ${error ? 'border-[var(--negative)]' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="text-[14px] text-[var(--negative-text)]">{error}</p>}
+      {error && <p className="text-[14px] text-[var(--negative)]">{error}</p>}
       {!error && hint && <p className="text-[14px] text-[var(--muted)]">{hint}</p>}
     </div>
   );

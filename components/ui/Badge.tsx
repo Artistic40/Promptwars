@@ -3,10 +3,10 @@ import type { HTMLAttributes } from 'react';
 type BadgeVariant = 'neutral' | 'positive' | 'accent' | 'danger';
 
 const badgeClasses: Record<BadgeVariant, string> = {
-  neutral: 'bg-[var(--blue)] text-[var(--muted)] border-transparent',
-  positive: 'bg-[var(--green)] text-[var(--positive-text)] border-transparent',
-  accent: 'bg-[var(--yellow)] text-[var(--ink)] border-transparent',
-  danger: 'bg-[var(--surface)] text-[var(--negative-text)] border-[var(--negative-text)]',
+  neutral: 'bg-[var(--elevated)] text-[var(--muted)] border-transparent',
+  positive: 'bg-[var(--positive-bg)] text-[var(--positive)] border-transparent',
+  accent: 'bg-[var(--accent)] text-[var(--accent-ink)] border-transparent',
+  danger: 'bg-[var(--negative-bg)] text-[var(--negative)] border-[var(--negative)]',
 };
 
 export function Badge({

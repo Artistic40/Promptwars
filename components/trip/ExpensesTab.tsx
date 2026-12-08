@@ -253,7 +253,7 @@ export function ExpensesTab({
             setFormOpen(true);
           }}
           aria-label="Add expense"
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] sm:bottom-6 right-4 sm:right-6 z-20 inline-flex min-h-[48px] items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--ink)] bg-[var(--yellow)] px-5 text-[16px] font-bold text-[var(--ink)] hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] sm:bottom-6 right-4 sm:right-6 z-20 inline-flex min-h-[48px] items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--accent)] bg-[var(--accent)] px-5 text-[16px] font-bold text-[var(--accent-ink)] hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
         >
           <Plus className="h-4 w-4" strokeWidth={2} />
           Add expense

@@ -14,13 +14,13 @@ export function Chip({
 }) {
   const activeClass =
     tone === 'yellow'
-      ? 'border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]'
-      : 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]';
+      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+      : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]';
 
   const inactiveClass =
     tone === 'blue'
-      ? 'border-[var(--border)] bg-[var(--blue)] text-[var(--ink)]'
-      : 'border-[var(--ink)]/30 bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--ink)]';
+      ? 'border-[var(--border-strong)] bg-[var(--elevated)] text-[var(--ink)]'
+      : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]';
 
   return (
     <button

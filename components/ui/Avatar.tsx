@@ -27,7 +27,7 @@ export function Avatar({
   return (
     <span
       title={name}
-      className={`inline-flex shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--blue)] text-[var(--ink)] font-bold select-none ${sizeClass} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--elevated)] text-[var(--ink)] font-bold select-none ${sizeClass} ${className}`}
     >
       {getInitials(name)}
     </span>

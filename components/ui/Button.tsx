@@ -13,15 +13,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-[var(--ink)] text-[var(--bg)] border border-[var(--ink)] hover:opacity-90 disabled:opacity-45',
+    'bg-[var(--accent)] text-[var(--accent-ink)] border border-[var(--accent)] hover:opacity-90 disabled:opacity-45',
   secondary:
-    'bg-transparent text-[var(--ink)] border border-[var(--ink)] hover:bg-[var(--blue)]/40 disabled:opacity-45',
+    'bg-transparent text-[var(--ink)] border border-[var(--border-strong)] hover:bg-[var(--elevated)]/60 disabled:opacity-45',
   ghost:
-    'bg-transparent text-[var(--ink)] border border-transparent hover:bg-[var(--blue)]/40 disabled:text-[var(--muted)]',
+    'bg-transparent text-[var(--ink)] border border-transparent hover:bg-[var(--elevated)]/60 disabled:text-[var(--muted)]',
   danger:
-    'bg-transparent text-[var(--negative-text)] border border-[var(--negative-text)] hover:bg-[var(--bg)] disabled:opacity-45',
+    'bg-transparent text-[var(--negative)] border border-[var(--negative)] hover:bg-[var(--negative-bg)] disabled:opacity-45',
   'danger-outline':
-    'bg-transparent text-[var(--negative-text)] border border-[var(--negative-text)] hover:bg-[var(--bg)] disabled:opacity-45',
+    'bg-transparent text-[var(--negative)] border border-[var(--negative)] hover:bg-[var(--negative-bg)] disabled:opacity-45',
 };
 
 const sizeClasses: Record<Size, string> = {

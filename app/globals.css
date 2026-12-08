@@ -1,16 +1,27 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --bg: #F6F5FA;
   --surface: #FFFFFF;
+  --elevated: #D8DFE9;
   --border: #E3E5EC;
-  --blue: #D8DFE9;
-  --green: #CFDECA;
-  --yellow: #EFF0A3;
-  --ink: #212121;
+  --border-strong: #878E9E;
   --muted: #525866;
-  --positive-text: #144D29;
-  --negative-text: #A11D16;
+  --ink: #212121;
+  --accent: #EFF0A3;
+  --accent-ink: #212121;
+  --positive: #144D29;
+  --negative: #A11D16;
+  --positive-bg: #CFDECA;
+  --negative-bg: #FFFFFF;
+
+  /* Semantic aliases for backward compatibility */
+  --blue: var(--elevated);
+  --green: var(--positive-bg);
+  --yellow: var(--accent);
+  --positive-text: var(--positive);
+  --negative-text: var(--negative);
 
   --chart-1: #212121;
   --chart-2: #8C9AB3;
@@ -22,6 +33,35 @@
   --radius-inner: 16px;
   --radius-input: 14px;
   --radius-pill: 999px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #06141B;
+  --surface: #11212D;
+  --elevated: #253745;
+  --border: #4A5C6A;
+  --border-strong: #8698A7;
+  --muted: #9BA8AB;
+  --ink: #EAF0F2;
+  --accent: #EFF0A3;
+  --accent-ink: #06141B;
+  --positive: #5FD38D;
+  --negative: #FF8078;
+  --positive-bg: rgba(95, 211, 141, 0.14);
+  --negative-bg: rgba(255, 128, 120, 0.14);
+
+  --blue: var(--elevated);
+  --green: var(--positive-bg);
+  --yellow: var(--accent);
+  --positive-text: var(--positive);
+  --negative-text: var(--negative);
+
+  --chart-1: #EAF0F2;
+  --chart-2: #7F9BB0;
+  --chart-3: #7FB58F;
+  --chart-4: #D9DA6B;
+  --chart-5: #9BA8AB;
 }
 
 @theme inline {

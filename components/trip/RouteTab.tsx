@@ -368,7 +368,7 @@ export function RouteTab({
                     <div
                       className={`absolute flex items-center justify-center rounded-[var(--radius-pill)] tabular-amount font-bold text-[14px] ${
                         isLast
-                          ? 'left-[1px] top-3 h-8 w-8 bg-[var(--yellow)] text-[var(--ink)] border border-[var(--ink)]'
+                          ? 'left-[1px] top-3 h-8 w-8 bg-[var(--accent)] text-[var(--accent-ink)] border border-[var(--accent)]'
                           : 'left-[3px] top-3.5 h-7 w-7 bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)]'
                       }`}
                       aria-hidden="true"

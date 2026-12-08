@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import { formatDateRange, formatDateShort } from '@/lib/client/format';
+import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
 export function PeopleTab({
@@ -278,6 +279,15 @@ export function PeopleTab({
             );
           })}
         </div>
+      </Card>
+
+      {/* Appearance */}
+      <Card className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[16px] font-bold text-[var(--ink)]">Appearance</p>
+          <p className="text-[14px] text-[var(--muted)]">Choose light, dark, or system theme</p>
+        </div>
+        <ThemeSwitcher />
       </Card>
 
       {/* Admin edit trip sheet */}
