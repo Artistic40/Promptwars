@@ -84,7 +84,8 @@ export function RouteTab({
 
   const [addAfterStop, setAddAfterStop] = useState<StopRow | null>(null);
   const [newName, setNewName] = useState('');
-  const [newStay, setNewStay] = useState('');
+  const [newStayDays, setNewStayDays] = useState('');
+  const [newStayHours, setNewStayHours] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [addLoading, setAddLoading] = useState(false);
 
@@ -92,9 +93,13 @@ export function RouteTab({
   const [editName, setEditName] = useState('');
   const [editArrive, setEditArrive] = useState('');
   const [editDepart, setEditDepart] = useState('');
-  const [editStay, setEditStay] = useState('');
+  const [editStayDays, setEditStayDays] = useState('');
+  const [editStayHours, setEditStayHours] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+
+  const [modeHint, setModeHint] = useState<{ stopId: string; text: string } | null>(null);
 
   const [deletingStop, setDeletingStop] = useState<StopRow | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -137,6 +142,9 @@ export function RouteTab({
         },
         memberId,
       );
+      if (modeHint?.stopId === stop.id) {
+        setModeHint(null);
+      }
       await onRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -179,9 +187,18 @@ export function RouteTab({
     if (!deletingStop) return;
     setDeleteLoading(true);
     try {
+      const idx = stops.findIndex((s) => s.id === deletingStop.id);
+      const prev = idx > 0 ? stops[idx - 1] : null;
+      const next = idx >= 0 && idx < stops.length - 1 ? stops[idx + 1] : null;
       await apiFetch(`/api/stops/${deletingStop.id}`, { method: 'DELETE' }, memberId);
       setDeletingStop(null);
       await onRefresh();
+      if (prev && next) {
+        setModeHint({
+          stopId: prev.id,
+          text: `Check the travel mode for ${prev.name} → ${next.name}`,
+        });
+      }
       showToast('success', `Removed ${deletingStop.name} from route.`);
     } catch (err) {
       showToast(
@@ -191,6 +208,15 @@ export function RouteTab({
     } finally {
       setDeleteLoading(false);
     }
+  }
+
+  function parseDaysHoursToMinutes(daysStr: string, hoursStr: string): number | null {
+    const d = daysStr.trim() === '' ? 0 : Number.parseInt(daysStr, 10);
+    const h = hoursStr.trim() === '' ? 0 : Number.parseInt(hoursStr, 10);
+    if (daysStr.trim() === '' && hoursStr.trim() === '') return null;
+    const safeD = Number.isFinite(d) && d >= 0 ? d : 0;
+    const safeH = Number.isFinite(h) && h >= 0 ? h : 0;
+    return safeD * 1440 + safeH * 60;
   }
 
   async function handleAddStop(e: FormEvent) {
@@ -205,17 +231,25 @@ export function RouteTab({
           body: JSON.stringify({
             afterStopId: addAfterStop.id,
             name: newName,
-            stay_minutes: newStay ? Number.parseInt(newStay, 10) : null,
+            stay_minutes: parseDaysHoursToMinutes(newStayDays, newStayHours),
             notes: newNotes.trim() || null,
           }),
         },
         memberId,
       );
+      const fromName = addAfterStop.name;
+      const toName = newName.trim();
+      const parentStopId = addAfterStop.id;
       setAddAfterStop(null);
       setNewName('');
-      setNewStay('');
+      setNewStayDays('');
+      setNewStayHours('');
       setNewNotes('');
       await onRefresh();
+      setModeHint({
+        stopId: parentStopId,
+        text: `Check the travel mode for ${fromName} → ${toName}`,
+      });
       showToast('success', 'Stop added.');
     } catch (err) {
       showToast(
@@ -231,18 +265,27 @@ export function RouteTab({
 
   function openEditSheet(stop: StopRow) {
     setEditingStop(stop);
+    setEditError(null);
     setEditName(stop.name);
     setEditArrive(toLocalDateTimeInput(stop.arrive_at));
     setEditDepart(toLocalDateTimeInput(stop.depart_at));
-    setEditStay(stop.stay_minutes !== null ? String(stop.stay_minutes) : '');
+    if (stop.stay_minutes !== null && stop.stay_minutes >= 0) {
+      setEditStayDays(String(Math.floor(stop.stay_minutes / 1440)));
+      setEditStayHours(String(Math.floor((stop.stay_minutes % 1440) / 60)));
+    } else {
+      setEditStayDays('');
+      setEditStayHours('');
+    }
     setEditNotes(stop.notes ?? '');
   }
 
   async function handleEditStop(e: FormEvent) {
     e.preventDefault();
     if (!editingStop) return;
+    setEditError(null);
     setEditLoading(true);
     try {
+      const latestStop = stops.find((s) => s.id === editingStop.id) ?? editingStop;
       await apiFetch(
         `/api/stops/${editingStop.id}`,
         {
@@ -252,7 +295,7 @@ export function RouteTab({
             name: editName,
             arrive_at: editArrive ? new Date(editArrive).toISOString() : null,
             depart_at: editDepart ? new Date(editDepart).toISOString() : null,
-            stay_minutes: editStay ? Number.parseInt(editStay, 10) : null,
+            stay_minutes: parseDaysHoursToMinutes(editStayDays, editStayHours),
             notes: editNotes.trim() || null,
           }),
         },
@@ -261,15 +304,14 @@ export function RouteTab({
       setEditingStop(null);
       await onRefresh();
       showToast('success', 'Stop updated.');
+      void latestStop;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setEditingStop(null);
         await onRefresh();
+        setEditError('Someone else changed this. Your changes are still here.');
+        return;
       }
-      showToast(
-        'error',
-        err instanceof Error ? err.message : 'Could not update stop.',
-      );
+      setEditError(err instanceof Error ? err.message : 'Could not update stop.');
     } finally {
       setEditLoading(false);
     }
@@ -408,22 +450,29 @@ export function RouteTab({
 
                     {/* Leg pill + "+" node */}
                     {!isLast && (
-                      <div className="py-2.5 flex items-center gap-2">
-                        <LegPill
-                          mode={stop.mode_to_next}
-                          durationMinutes={durationMins}
-                          disabled={isClosed || isBusy}
-                          onClick={() => setModePickerStop(stop)}
-                        />
-                        {!isClosed && (
-                          <button
-                            type="button"
-                            onClick={() => setAddAfterStop(stop)}
-                            aria-label={`Add stop after ${stop.name}`}
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
-                          >
-                            <Plus className="h-4 w-4" strokeWidth={1.75} />
-                          </button>
+                      <div className="py-2.5 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <LegPill
+                            mode={stop.mode_to_next}
+                            durationMinutes={durationMins}
+                            disabled={isClosed || isBusy}
+                            onClick={() => setModePickerStop(stop)}
+                          />
+                          {!isClosed && (
+                            <button
+                              type="button"
+                              onClick={() => setAddAfterStop(stop)}
+                              aria-label={`Add stop after ${stop.name}`}
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+                            >
+                              <Plus className="h-4 w-4" strokeWidth={1.75} />
+                            </button>
+                          )}
+                        </div>
+                        {modeHint?.stopId === stop.id && (
+                          <p className="text-[13px] font-medium text-[var(--muted)] pl-1">
+                            {modeHint.text}
+                          </p>
                         )}
                       </div>
                     )}
@@ -482,15 +531,27 @@ export function RouteTab({
             onChange={(e) => setNewName(e.target.value)}
             required
           />
-          <Input
-            id="new-stop-stay"
-            label="Planned stay (minutes, optional)"
-            type="number"
-            min={0}
-            placeholder="180"
-            value={newStay}
-            onChange={(e) => setNewStay(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              id="new-stop-days"
+              label="Stay days (optional)"
+              type="number"
+              min={0}
+              placeholder="0"
+              value={newStayDays}
+              onChange={(e) => setNewStayDays(e.target.value)}
+            />
+            <Input
+              id="new-stop-hours"
+              label="Stay hours (optional)"
+              type="number"
+              min={0}
+              max={23}
+              placeholder="3"
+              value={newStayHours}
+              onChange={(e) => setNewStayHours(e.target.value)}
+            />
+          </div>
           <Textarea
             id="new-stop-notes"
             label="Notes (optional)"
@@ -539,14 +600,54 @@ export function RouteTab({
               onChange={(e) => setEditDepart(e.target.value)}
             />
           </div>
-          <Input
-            id="edit-stop-stay"
-            label="Planned stay (minutes, optional)"
-            type="number"
-            min={0}
-            value={editStay}
-            onChange={(e) => setEditStay(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              id="edit-stop-days"
+              label="Stay days (optional)"
+              type="number"
+              min={0}
+              value={editStayDays}
+              onChange={(e) => setEditStayDays(e.target.value)}
+            />
+            <Input
+              id="edit-stop-hours"
+              label="Stay hours (optional)"
+              type="number"
+              min={0}
+              max={23}
+              value={editStayHours}
+              onChange={(e) => setEditStayHours(e.target.value)}
+            />
+          </div>
+          {(() => {
+            const warnings: string[] = [];
+            if (editArrive && editDepart && editDepart < editArrive) {
+              warnings.push('Departure is earlier than arrival on this stop.');
+            }
+            if (editingStop && editArrive) {
+              const idx = stops.findIndex((s) => s.id === editingStop.id);
+              const prevStop = idx > 0 ? stops[idx - 1] : null;
+              if (
+                prevStop?.depart_at &&
+                new Date(editArrive).getTime() < new Date(prevStop.depart_at).getTime()
+              ) {
+                warnings.push(`Arrival is earlier than departure from ${prevStop.name}.`);
+              }
+            }
+            if (warnings.length === 0) return null;
+            return (
+              <div className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 text-[14px] text-[var(--ink)] space-y-1">
+                {warnings.map((w) => (
+                  <p key={w}>{w}</p>
+                ))}
+              </div>
+            );
+          })()}
+          {editError && (
+            <p className="rounded-[var(--radius-inner)] border border-[var(--negative)] bg-[var(--negative-bg)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative)]">
+              {editError}
+            </p>
+          )}
           <Textarea
             id="edit-stop-notes"
             label="Notes (optional)"

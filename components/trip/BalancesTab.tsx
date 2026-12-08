@@ -78,13 +78,13 @@ export function BalancesTab({
 
   return (
     <div className="space-y-6">
-      {/* Top --yellow card: current user's net */}
-      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--yellow)] p-5 flex items-center justify-between gap-4">
+      {/* Top --accent card: current user's net */}
+      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-ink)] p-5 flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-[14px] font-medium text-[var(--muted)]">
+          <p className="text-[14px] font-medium opacity-80">
             Your net balance ({currentMember.name})
           </p>
-          <p className="text-[14px] font-medium text-[var(--ink)] tabular-amount">
+          <p className="text-[14px] font-medium tabular-amount">
             Paid {formatCurrency(myBalance.paidMinor, trip.currency)} · Share{' '}
             {formatCurrency(myBalance.consumedMinor, trip.currency)}
           </p>
@@ -93,7 +93,8 @@ export function BalancesTab({
           amountMinor={myBalance.netMinor}
           currency={trip.currency}
           signed
-          colored
+          colored={false}
+          tone="accent"
           className="text-[28px]"
         />
       </div>

@@ -18,7 +18,14 @@ import {
   type ExpenseCategory,
 } from '@/lib/money';
 import { ApiError, apiFetch } from '@/lib/client/api';
+import {
+  formatGroupedAmount,
+  isDuplicateExpense,
+  sanitizeAmountInput,
+  suggestCategory,
+} from '@/lib/client/expense-ux';
 import { formatCurrency, formatDateShort } from '@/lib/client/format';
+import { todayLocal } from '@/lib/time';
 import type { ExpenseRow, MemberRow, TripRow } from '@/lib/api/types';
 
 function clampDate(date: string, min: string, max: string): string {
@@ -33,6 +40,7 @@ export function ExpenseFormModal({
   trip,
   currentMember,
   members,
+  expenses = [],
   editingExpense,
   memberId,
   onRefresh,
@@ -43,19 +51,19 @@ export function ExpenseFormModal({
   trip: TripRow;
   currentMember: MemberRow;
   members: MemberRow[];
+  expenses?: ExpenseRow[];
   editingExpense: ExpenseRow | null;
   memberId: string;
   onRefresh: () => Promise<void>;
   showToast: (type: 'success' | 'error', text: string) => void;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const defaultDate = clampDate(today, trip.start_date, trip.end_date);
   const isAdmin = currentMember.role === 'admin';
 
   const [title, setTitle] = useState('');
   const [amountStr, setAmountStr] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('food');
-  const [expenseDate, setExpenseDate] = useState(defaultDate);
+  const [manualCategory, setManualCategory] = useState(false);
+  const [expenseDate, setExpenseDate] = useState(trip.start_date);
   const [paidBy, setPaidBy] = useState(currentMember.id);
   const [splitType, setSplitType] = useState<'equal' | 'exact'>('equal');
   const [isFixed, setIsFixed] = useState(false);
@@ -64,11 +72,13 @@ export function ExpenseFormModal({
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
   const [requestId, setRequestId] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setDuplicateWarning(false);
     setRequestId(
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
@@ -78,6 +88,7 @@ export function ExpenseFormModal({
       setTitle(editingExpense.title);
       setAmountStr(formatMinor(Number(editingExpense.amount_minor), trip.currency));
       setCategory(editingExpense.category);
+      setManualCategory(true);
       setExpenseDate(editingExpense.expense_date);
       setPaidBy(editingExpense.paid_by);
       setSplitType(editingExpense.split_type);
@@ -93,9 +104,11 @@ export function ExpenseFormModal({
       }
       setExactInputs(exactMap);
     } else {
+      const defaultDate = clampDate(todayLocal(), trip.start_date, trip.end_date);
       setTitle('');
       setAmountStr('');
       setCategory('food');
+      setManualCategory(false);
       setExpenseDate(defaultDate);
       setPaidBy(currentMember.id);
       setSplitType('equal');
@@ -107,7 +120,7 @@ export function ExpenseFormModal({
         .map((m) => m.id);
       setSelectedIds(eligible);
     }
-  }, [open, editingExpense, currentMember.id, defaultDate, members, trip.currency]);
+  }, [open, editingExpense, currentMember.id, members, trip.currency, trip.start_date, trip.end_date]);
 
   function handleDateChange(nextDate: string) {
     setExpenseDate(nextDate);
@@ -139,13 +152,19 @@ export function ExpenseFormModal({
     });
   }
 
+  const sanitizedAmountStr = useMemo(() => sanitizeAmountInput(amountStr), [amountStr]);
+  const groupedAmountPreview = useMemo(
+    () => formatGroupedAmount(sanitizedAmountStr, trip.currency),
+    [sanitizedAmountStr, trip.currency],
+  );
+
   const parsedTotalMinor = useMemo(() => {
     try {
-      return parseAmount(amountStr.trim(), trip.currency);
+      return parseAmount(sanitizedAmountStr, trip.currency);
     } catch {
       return null;
     }
-  }, [amountStr, trip.currency]);
+  }, [sanitizedAmountStr, trip.currency]);
 
   const equalPreviewShares = useMemo(() => {
     if (splitType !== 'equal' || !parsedTotalMinor || selectedIds.length === 0) {
@@ -158,11 +177,30 @@ export function ExpenseFormModal({
     }
   }, [splitType, parsedTotalMinor, selectedIds]);
 
+  const roundingNote = useMemo(() => {
+    if (!equalPreviewShares) return null;
+    const entries = Object.entries(equalPreviewShares);
+    if (entries.length < 2) return null;
+    const values = entries.map(([, v]) => v);
+    const minShare = Math.min(...values);
+    const maxShare = Math.max(...values);
+    if (maxShare <= minShare) return null;
+    const extraMinor = maxShare - minShare;
+    const extraRecipients = entries
+      .filter(([, v]) => v === maxShare)
+      .map(([id]) => members.find((m) => m.id === id)?.name ?? 'member');
+    const names =
+      extraRecipients.length === 1
+        ? extraRecipients[0]
+        : `${extraRecipients.slice(0, -1).join(', ')} & ${extraRecipients[extraRecipients.length - 1]}`;
+    return `${formatCurrency(extraMinor, trip.currency)} extra goes to ${names} (rounding)`;
+  }, [equalPreviewShares, members, trip.currency]);
+
   const exactRemainingMinor = useMemo(() => {
     if (splitType !== 'exact' || parsedTotalMinor === null) return null;
     let sum = 0;
     for (const id of selectedIds) {
-      const raw = (exactInputs[id] ?? '').trim();
+      const raw = sanitizeAmountInput(exactInputs[id] ?? '');
       if (raw === '' || raw === '0' || raw === '0.00') {
         continue;
       }
@@ -175,8 +213,23 @@ export function ExpenseFormModal({
     return parsedTotalMinor - sum;
   }, [splitType, parsedTotalMinor, selectedIds, exactInputs, trip.currency]);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  function handleTitleChange(nextTitle: string) {
+    setTitle(nextTitle);
+    setDuplicateWarning(false);
+    if (!manualCategory && !editingExpense) {
+      const suggested = suggestCategory(nextTitle);
+      if (suggested) setCategory(suggested);
+    }
+  }
+
+  function handleFixedToggle(checked: boolean) {
+    setIsFixed(checked);
+    if (checked && !editingExpense) {
+      handleDateChange(trip.start_date);
+    }
+  }
+
+  async function submitExpense(ignoreDuplicate: boolean) {
     setError(null);
 
     if (parsedTotalMinor === null) {
@@ -185,6 +238,24 @@ export function ExpenseFormModal({
     }
     if (selectedIds.length === 0) {
       setError('Select at least one participant.');
+      return;
+    }
+
+    if (
+      !ignoreDuplicate &&
+      !editingExpense &&
+      isDuplicateExpense(
+        {
+          title,
+          amountMinor: parsedTotalMinor,
+          expenseDate,
+          paidBy,
+        },
+        expenses,
+        null,
+      )
+    ) {
+      setDuplicateWarning(true);
       return;
     }
 
@@ -201,7 +272,7 @@ export function ExpenseFormModal({
       }
       sharesPayload = {};
       for (const id of selectedIds) {
-        const raw = (exactInputs[id] ?? '').trim();
+        const raw = sanitizeAmountInput(exactInputs[id] ?? '');
         sharesPayload[id] =
           raw === '' || raw === '0' || raw === '0.00'
             ? 0
@@ -213,7 +284,7 @@ export function ExpenseFormModal({
     try {
       const body = {
         title,
-        amount: amountStr.trim(),
+        amount: sanitizedAmountStr,
         category,
         expense_date: expenseDate,
         paid_by: paidBy,
@@ -248,8 +319,7 @@ export function ExpenseFormModal({
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         await onRefresh();
-        onClose();
-        showToast('error', err.message);
+        setError('Someone else changed this. Your changes are still here.');
         return;
       }
       setError(
@@ -260,6 +330,11 @@ export function ExpenseFormModal({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    await submitExpense(false);
   }
 
   return (
@@ -274,7 +349,7 @@ export function ExpenseFormModal({
           label="Title"
           placeholder="Jaipur hotel"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => handleTitleChange(e.target.value)}
           required
         />
 
@@ -286,13 +361,17 @@ export function ExpenseFormModal({
             inputMode="decimal"
             className="tabular-amount text-right"
             value={amountStr}
-            onChange={(e) => setAmountStr(e.target.value)}
+            hint={groupedAmountPreview ? `= ${groupedAmountPreview} ${trip.currency}` : undefined}
+            onChange={(e) => {
+              setAmountStr(e.target.value);
+              setDuplicateWarning(false);
+            }}
             required
           />
           <Input
             id="exp-date"
             type="date"
-            label="Date"
+            label={isFixed ? 'Applies on' : 'Date'}
             value={expenseDate}
             min={trip.start_date}
             max={trip.end_date}
@@ -311,7 +390,10 @@ export function ExpenseFormModal({
               <Chip
                 key={cat}
                 active={category === cat}
-                onClick={() => setCategory(cat)}
+                onClick={() => {
+                  setCategory(cat);
+                  setManualCategory(true);
+                }}
                 className="capitalize"
               >
                 {cat}
@@ -337,8 +419,8 @@ export function ExpenseFormModal({
           <input
             type="checkbox"
             checked={isFixed}
-            onChange={(e) => setIsFixed(e.target.checked)}
-            className="h-4 w-4 rounded border-[var(--border)] accent-[var(--ink)]"
+            onChange={(e) => handleFixedToggle(e.target.checked)}
+            className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--ink)]"
           />
           <span>This is a pre-booked fixed cost</span>
         </label>
@@ -348,7 +430,7 @@ export function ExpenseFormModal({
           <span className="block text-[14px] font-medium text-[var(--muted)]">
             Split type
           </span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--bg)] p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--elevated)] p-1">
             {(['equal', 'exact'] as const).map((mode) => (
               <button
                 key={mode}
@@ -356,7 +438,7 @@ export function ExpenseFormModal({
                 onClick={() => setSplitType(mode)}
                 className={`min-h-[44px] rounded-[var(--radius-pill)] text-[14px] font-medium capitalize cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   splitType === mode
-                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -453,7 +535,7 @@ export function ExpenseFormModal({
                             [member.id]: e.target.value,
                           }))
                         }
-                        className="w-24 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-right tabular-amount text-[14px] font-bold text-[var(--ink)]"
+                        className="w-24 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border-strong)] bg-[var(--elevated)] px-2.5 py-1 text-right tabular-amount text-[14px] font-bold text-[var(--ink)]"
                       />
                     )}
                   </div>
@@ -461,10 +543,29 @@ export function ExpenseFormModal({
               );
             })}
           </div>
+          {roundingNote && (
+            <p className="text-[13px] text-[var(--muted)]">{roundingNote}</p>
+          )}
         </div>
 
+        {duplicateWarning && (
+          <div className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[14px] font-medium text-[var(--ink)]">
+              Looks like a duplicate. Add anyway?
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              loading={saving}
+              onClick={() => submitExpense(true)}
+            >
+              Add anyway
+            </Button>
+          </div>
+        )}
+
         {error && (
-          <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
+          <p className="rounded-[var(--radius-inner)] border border-[var(--negative)] bg-[var(--negative-bg)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative)]">
             {error}
           </p>
         )}

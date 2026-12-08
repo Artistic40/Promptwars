@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Badge,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   Input,
-  Select,
 } from '@/components/ui';
+import { CurrencyPicker } from '@/components/ui/CurrencyPicker';
 import { apiFetch } from '@/lib/client/api';
-import { saveTripSession } from '@/lib/client/storage';
+import { getMyTrips, saveTripSession, type SavedTripEntry } from '@/lib/client/storage';
+import { diffDays, todayLocal } from '@/lib/time';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
 
 export default function LandingPage() {
@@ -24,10 +27,13 @@ export default function LandingPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const [myTrips, setMyTrips] = useState<SavedTripEntry[]>([]);
+
   useEffect(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     setStartDate((prev) => prev || today);
     setEndDate((prev) => prev || today);
+    setMyTrips(getMyTrips());
   }, []);
 
   const [currency, setCurrency] = useState('INR');
@@ -46,6 +52,14 @@ export default function LandingPage() {
   async function handleCreateTrip(e: FormEvent) {
     e.preventDefault();
     setCreateError(null);
+    if (endDate < startDate) {
+      setCreateError('End date must be on or after start date.');
+      return;
+    }
+    if (diffDays(startDate, endDate) > 60) {
+      setCreateError('Trip cannot be longer than 60 days.');
+      return;
+    }
     setCreateLoading(true);
     try {
       const data = await apiFetch<{
@@ -64,7 +78,7 @@ export default function LandingPage() {
           creator_name: creatorName,
         }),
       });
-      saveTripSession(data.tripId, data.memberId);
+      saveTripSession(data.tripId, data.memberId, { name: tripName.trim() || 'Trip' });
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setCreateError(
@@ -92,7 +106,7 @@ export default function LandingPage() {
           }),
         },
       );
-      saveTripSession(data.tripId, data.memberId);
+      saveTripSession(data.tripId, data.memberId, { name: `Trip ${joinCode.trim().toUpperCase()}` });
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setJoinError(
@@ -114,7 +128,10 @@ export default function LandingPage() {
         memberId: string;
         joinCode: string;
       }>('/api/demo', { method: 'POST' });
-      saveTripSession(data.tripId, data.memberId);
+      saveTripSession(data.tripId, data.memberId, {
+        name: 'Rajasthan Roadtrip',
+        isDemo: true,
+      });
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setDemoError(
@@ -146,19 +163,49 @@ export default function LandingPage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6 space-y-6">
-        <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--yellow)] p-5 space-y-2">
-          <h1 className="text-[28px] leading-tight font-bold text-[var(--ink)]">
+        <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--accent)] p-5 space-y-2 text-[var(--accent-ink)]">
+          <h1 className="text-[28px] leading-tight font-bold">
             Plan the route and split every expense fairly
           </h1>
-          <p className="text-[16px] text-[var(--ink)] max-w-2xl">
+          <p className="text-[16px] max-w-2xl">
             Track stops, respect late joiners and early leavers, and settle up in the fewest transfers.
           </p>
           {demoError && (
-            <p className="pt-1 text-[14px] font-medium text-[var(--negative-text)]">
+            <p className="pt-1 text-[14px] font-medium text-[var(--negative)]">
               {demoError}
             </p>
           )}
         </section>
+
+        {myTrips.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>My trips</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ul className="divide-y divide-[var(--border)]">
+                {myTrips.map((entry) => (
+                  <li key={entry.tripId}>
+                    <Link
+                      href={`/trip/${entry.tripId}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--elevated)]/50 transition-colors"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="text-[16px] font-bold text-[var(--ink)] truncate">
+                          {entry.name}
+                        </span>
+                        {entry.isDemo && <Badge variant="accent">Demo</Badge>}
+                      </div>
+                      <span className="text-[14px] font-medium text-[var(--muted)] shrink-0">
+                        Open →
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
           {/* Create Trip */}
@@ -212,18 +259,11 @@ export default function LandingPage() {
                     onChange={(e) => setEndDate(e.target.value)}
                     required
                   />
-                  <Select
+                  <CurrencyPicker
                     id="trip-currency"
-                    label="Currency"
                     value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                  >
-                    <option value="INR">INR (₹)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="EUR">EUR (€)</option>
-                    <option value="GBP">GBP (£)</option>
-                    <option value="JPY">JPY (¥)</option>
-                  </Select>
+                    onChange={setCurrency}
+                  />
                 </div>
                 <Input
                   id="creator-name"

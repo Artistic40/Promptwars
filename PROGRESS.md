@@ -438,3 +438,38 @@ Idempotency check PASSED: first=201 (6119aaab-7dab-41d3-a9bb-8ea8824b2514), seco
 - Confirmed **0 console errors**, **0 failed network requests (`>=400`)**, **0 horizontal overflow**, **0 TripSplit UI text elements `< 14px`**, and **all row/card monetary amounts right-aligned with `tabular-nums`**.
 
 
+---
+
+## Dark Mode + Journey Fixes (In-Progress Checkpoint)
+
+### Completed & Verified
+1. **Part 1 — Dark Mode (Committed: `b4232d3` `UI: dark mode`)**
+   - Unified light + `[data-theme="dark"]` CSS variables in `app/globals.css`, `lib/client/theme.ts`, inline `<head>` no-flash script in `app/layout.tsx`, `components/ui/ThemeSwitcher.tsx` (in Landing footer & People tab), and dark-safe component tokens.
+   - `npx tsx audit/contrast.ts`: **All 39 light & dark pairs pass!**
+2. **Part 2 — Journey Fixes (Implemented, awaiting browser verification & commit)**
+   - **2A (Time & Dates):** `APP_TIMEZONE=Asia/Kolkata` in `.env.example`, `lib/time.ts` (`todayInTz`, `todayLocal`, `diffDays`), replaced all `toISOString().slice(0, 10)` occurrences, 60-day max trip validation in `lib/api/validation.ts` & `app/page.tsx`, searchable `components/ui/CurrencyPicker.tsx` defaulting to `INR`, unit tests in `lib/time/__tests__/time.test.ts`.
+   - **2B (Expense Form):** `lib/client/expense-ux.ts` (`sanitizeAmountInput`, `formatGroupedAmount`, `suggestCategory`, `isDuplicateExpense`) + unit tests in `lib/client/__tests__/expense-ux.test.ts`, rounding remainder note, duplicate confirmation banner, `"Applies on"` fixed-cost date defaulting to `trip.start_date`, sheet stays open with typed values on 409/error.
+   - **2C (Route):** Days + Hours stay inputs, non-blocking arrival/departure warnings, one-time `"Check the travel mode for ..."` hint after insert/delete, `PATCH /api/stops/[id]` keeps `trips.origin`/`destination` synced, 409 keeps sheet open with typed values.
+   - **2D (People):** `"Make admin"` & self `"Edit my name"` in `PATCH /api/members/[id]` and `PeopleTab.tsx`, out-of-window expense count warning on date edits, `"Share invite"` via `navigator.share`.
+   - **2E (Whole App):** `"My trips"` list in `lib/client/storage.ts` & `app/page.tsx`, visibility-aware SWR polling + `"Offline"` banner + `"Updated just now"`, `sr-only` `"owes"`/`"is owed"` in `AmountText.tsx`, focus trap + Escape in `BottomSheet.tsx`, empty state in `SummaryTab.tsx`, `app/manifest.ts` + `public/icon-192.png` & `public/icon-512.png`.
+   - **Checks already passed on Part 2:**
+     - Grep for `toISOString().slice(0, 10)`: **0 matches**.
+     - Grep for hardcoded hexes in `components/` & `app/`: **0 in components**, only `layout.tsx` head script/meta and `manifest.ts`.
+     - `npx tsx audit/contrast.ts`: **39/39 pass**.
+     - `npm test`: **4 test files, 27 passed (27)**.
+     - `npx tsx audit/math-audit.ts`: **2,000/2,000 random cases, 0 mismatches**.
+     - `npm run build`: **Passed** (including `/manifest.webmanifest`).
+     - `npx tsx scripts/smoke-test.ts` against `next start`: **Passed** (Fixture A settlement + idempotency check PASSED).
+
+### Browser Verification (`390x844`, Light & Dark) & Final Polish
+- **Console / Page errors:** **0** across all screens in Light and Dark themes.
+- **Horizontal overflow (`390x844`):** Fixed Summary tab `"Share summary"` wrap/sizing and mobile bottom-nav spacing; **0 horizontal overflow** across Landing, Route, Expenses, Balances, People, and Summary in both Light and Dark themes.
+- **Dark mode contrast:** Fixed `--accent` card text/button contrast (`!bg-[var(--surface)] !text-[var(--ink)]` on `"Share summary"`, `tone="accent"` + `whitespace-nowrap` on `AmountText`).
+- **Interactive flows verified in browser:**
+  - `"Try the demo trip"` -> Rajasthan Trip (`5 stops · 14h travel · 6 days`, `7 expenses · ₹22,500`).
+  - Add expense sheet: typing `"Jaipur hotel"` auto-selected `stay` category; typing `"₹ 1,200.50"` showed grouped preview `= 1,200.50 INR` and rounding note; `Escape` closed the sheet cleanly.
+  - Appearance switcher (`Light` / `Dark` / `System`) on People tab toggled `data-theme="dark"` and `#06141B` background.
+- **Screenshots saved in `docs/screenshots/`:**
+  - Light (`390x844`): `390-light-landing.png`, `390-light-route.png`, `390-light-expenses.png`, `390-light-add-expense.png`, `390-light-balances.png`, `390-light-summary.png`
+  - Dark (`390x844`): `390-dark-people.png`, `390-dark-route.png`, `390-dark-balances.png`, `390-dark-summary.png`
+- **Final post-edit verification:** `audit/contrast.ts` (39/39 pass), `npm test` (4 files, 27/27 pass), `audit/math-audit.ts` (2,000/2,000 pass), `npm run build` (passed).

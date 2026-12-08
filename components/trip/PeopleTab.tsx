@@ -16,12 +16,13 @@ import {
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import { formatDateRange, formatDateShort } from '@/lib/client/format';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
-import type { MemberRow, TripRow } from '@/lib/api/types';
+import type { ExpenseRow, MemberRow, TripRow } from '@/lib/api/types';
 
 export function PeopleTab({
   trip,
   currentMember,
   members,
+  expenses,
   hasExpenses,
   summary,
   memberId,
@@ -31,6 +32,7 @@ export function PeopleTab({
   trip: TripRow;
   currentMember: MemberRow;
   members: MemberRow[];
+  expenses: ExpenseRow[];
   hasExpenses: boolean;
   summary: SummaryPayload | undefined;
   memberId: string;
@@ -59,6 +61,85 @@ export function PeopleTab({
   const [leavingMember, setLeavingMember] = useState<MemberRow | null>(null);
   const [leaveDate, setLeaveDate] = useState(trip.end_date);
   const [leavingSaving, setLeavingSaving] = useState(false);
+
+  const [renamingOpen, setRenamingOpen] = useState(false);
+  const [displayName, setDisplayName] = useState(currentMember.name);
+  const [renameSaving, setRenameSaving] = useState(false);
+
+  function countOutsideWindow(mId: string, nextJoined: string, nextLeft: string | null): number {
+    return expenses.filter((exp) => {
+      const inExpense =
+        exp.paid_by === mId ||
+        (exp.expense_shares ?? []).some((s) => s.member_id === mId);
+      if (!inExpense) return false;
+      if (exp.expense_date < nextJoined) return true;
+      if (nextLeft && exp.expense_date > nextLeft) return true;
+      return false;
+    }).length;
+  }
+
+  async function shareInvite() {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const url = `${origin}/join?code=${trip.join_code}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Join ${trip.name} on TripSplit`,
+          text: `Join ${trip.name} with code ${trip.join_code}`,
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    copyLink();
+  }
+
+  async function handleMakeAdmin(member: MemberRow) {
+    try {
+      await apiFetch(
+        `/api/members/${member.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ role: 'admin' }),
+        },
+        memberId,
+      );
+      await onRefresh();
+      showToast('success', `${member.name} is now an admin.`);
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not update role.',
+      );
+    }
+  }
+
+  async function handleSaveDisplayName(e: FormEvent) {
+    e.preventDefault();
+    setRenameSaving(true);
+    try {
+      await apiFetch(
+        `/api/members/${currentMember.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ name: displayName }),
+        },
+        memberId,
+      );
+      setRenamingOpen(false);
+      await onRefresh();
+      showToast('success', 'Display name updated.');
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not update display name.',
+      );
+    } finally {
+      setRenameSaving(false);
+    }
+  }
 
   function copyCode() {
     navigator.clipboard?.writeText(trip.join_code);
@@ -258,19 +339,42 @@ export function PeopleTab({
                     colored
                     className="text-[16px]"
                   />
-                  {isAdmin && !isClosed && (
+                  {!isClosed && (isAdmin || member.id === currentMember.id) && (
                     <OverflowMenu
                       label={`Actions for ${member.name}`}
                       items={[
-                        {
-                          label: 'Edit dates',
-                          onClick: () => openEditDates(member),
-                        },
-                        {
-                          label: 'Mark as left',
-                          disabled: member.role === 'admin',
-                          onClick: () => openMarkLeft(member),
-                        },
+                        ...(member.id === currentMember.id
+                          ? [
+                              {
+                                label: 'Edit my name',
+                                onClick: () => {
+                                  setDisplayName(currentMember.name);
+                                  setRenamingOpen(true);
+                                },
+                              },
+                            ]
+                          : []),
+                        ...(isAdmin
+                          ? [
+                              {
+                                label: 'Edit dates',
+                                onClick: () => openEditDates(member),
+                              },
+                              ...(member.role !== 'admin'
+                                ? [
+                                    {
+                                      label: 'Make admin',
+                                      onClick: () => handleMakeAdmin(member),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                label: 'Mark as left',
+                                disabled: member.role === 'admin',
+                                onClick: () => openMarkLeft(member),
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   )}
@@ -368,7 +472,10 @@ export function PeopleTab({
             </p>
           </div>
           <div className="space-y-2">
-            <Button onClick={copyLink} className="w-full">
+            <Button onClick={shareInvite} className="w-full">
+              {copiedLink ? 'Link copied' : 'Share invite'}
+            </Button>
+            <Button variant="secondary" onClick={copyLink} className="w-full">
               {copiedLink ? 'Link copied' : 'Copy link'}
             </Button>
             <button
@@ -406,6 +513,21 @@ export function PeopleTab({
             min={joinedOn}
             onChange={(e) => setLeftOn(e.target.value)}
           />
+          {editingMember &&
+            (() => {
+              const count = countOutsideWindow(
+                editingMember.id,
+                joinedOn,
+                leftOn ? leftOn : null,
+              );
+              if (count === 0) return null;
+              return (
+                <p className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 text-[14px] text-[var(--ink)]">
+                  {count} existing {count === 1 ? 'expense includes' : 'expenses include'}{' '}
+                  {editingMember.name} outside these dates. They will not change; edit them if needed.
+                </p>
+              );
+            })()}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setEditingMember(null)}>
               Cancel
@@ -434,12 +556,54 @@ export function PeopleTab({
             onChange={(e) => setLeaveDate(e.target.value)}
             required
           />
+          {leavingMember &&
+            (() => {
+              const count = countOutsideWindow(
+                leavingMember.id,
+                leavingMember.joined_on,
+                leaveDate || null,
+              );
+              if (count === 0) return null;
+              return (
+                <p className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 text-[14px] text-[var(--ink)]">
+                  {count} existing {count === 1 ? 'expense includes' : 'expenses include'}{' '}
+                  {leavingMember.name} outside these dates. They will not change; edit them if needed.
+                </p>
+              );
+            })()}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setLeavingMember(null)}>
               Cancel
             </Button>
             <Button type="submit" loading={leavingSaving}>
               Save leave date
+            </Button>
+          </div>
+        </form>
+      </BottomSheet>
+
+      {/* Self display name sheet */}
+      <BottomSheet
+        open={renamingOpen}
+        onClose={() => setRenamingOpen(false)}
+        title="Edit display name"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSaveDisplayName} className="space-y-4">
+          <Input
+            id="self-display-name"
+            label="Display name"
+            value={displayName}
+            maxLength={40}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRenamingOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={renameSaving}>
+              Save name
             </Button>
           </div>
         </form>

@@ -109,9 +109,11 @@ export function requireOpenTrip(trip: TripRow): NextResponse | null {
   return null;
 }
 
+import { todayInTz } from '@/lib/time';
+
 /**
- * Returns today's date in YYYY-MM-DD (UTC).
+ * Returns today's date in YYYY-MM-DD in APP_TIMEZONE (default Asia/Kolkata).
  */
 export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInTz();
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EXPENSE_CATEGORIES } from '@/lib/money';
+import { diffDays } from '@/lib/time';
 
 export const isoDateSchema = z
   .string()
@@ -33,7 +34,11 @@ export const createTripSchema = z
       .max(40, 'Name must be 40 characters or fewer'),
   })
   .refine((data) => data.end_date >= data.start_date, {
-    message: 'end_date must be on or after start_date',
+    message: 'End date must be on or after start date',
+    path: ['end_date'],
+  })
+  .refine((data) => diffDays(data.start_date, data.end_date) <= 60, {
+    message: 'Trip cannot be longer than 60 days',
     path: ['end_date'],
   });
 
@@ -51,6 +56,16 @@ export const patchTripSchema = z
       data.end_date !== undefined ||
       data.currency !== undefined,
     { message: 'At least one field must be provided.' },
+  )
+  .refine(
+    (data) =>
+      !data.start_date ||
+      !data.end_date ||
+      (data.end_date >= data.start_date && diffDays(data.start_date, data.end_date) <= 60),
+    {
+      message: 'End date must be on or after start date and at most 60 days later.',
+      path: ['end_date'],
+    },
   );
 
 export const joinTripSchema = z.object({
@@ -70,10 +85,21 @@ export const patchMemberSchema = z
   .object({
     joined_on: isoDateSchema.optional(),
     left_on: isoDateSchema.nullable().optional(),
+    role: z.enum(['admin', 'member']).optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Display name is required')
+      .max(40, 'Name must be 40 characters or fewer')
+      .optional(),
   })
   .refine(
-    (data) => data.joined_on !== undefined || data.left_on !== undefined,
-    { message: 'At least one of joined_on or left_on must be provided.' },
+    (data) =>
+      data.joined_on !== undefined ||
+      data.left_on !== undefined ||
+      data.role !== undefined ||
+      data.name !== undefined,
+    { message: 'At least one field must be provided.' },
   );
 
 export const createStopSchema = z.object({

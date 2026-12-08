@@ -208,18 +208,30 @@ export function SummaryTab({
     );
   }
 
+  if (summary.expenseCount === 0) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center space-y-1">
+          <p className="text-[16px] font-bold text-[var(--ink)]">
+            Nothing to show yet. Add an expense to see the breakdown.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const routeRecap = stops.map((s) => s.name).join(' → ');
 
   return (
     <div className="space-y-5">
-      {/* Hero total on --yellow (the ONE yellow highlight on Summary) */}
-      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--yellow)] p-5 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="tabular-amount text-[36px] leading-tight font-bold text-[var(--ink)]">
+      {/* Hero total on --accent */}
+      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--accent)] text-[var(--accent-ink)] p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <p className="tabular-amount text-[32px] sm:text-[36px] leading-tight font-bold">
               {formatCurrency(summary.totalCostMinor, trip.currency)}
             </p>
-            <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
+            <p className="tabular-amount text-[14px] font-medium opacity-85">
               {formatCurrency(summary.perDayAverageMinor, trip.currency)} per day
             </p>
           </div>
@@ -227,19 +239,19 @@ export function SummaryTab({
             variant="secondary"
             size="sm"
             onClick={handleShareSummary}
-            className="bg-[var(--surface)] whitespace-nowrap"
+            className="whitespace-nowrap !bg-[var(--surface)] !text-[var(--ink)] !border-[var(--border-strong)]"
           >
             {copiedSummary ? 'Copied' : 'Share summary'}
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--ink)]/15">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--accent-ink)]/15">
           {isClosed ? (
-            <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
+            <p className="tabular-amount text-[14px] font-medium text-[var(--accent-ink)] opacity-85">
               Closed · {formatDateShort(trip.end_date)}
             </p>
           ) : (
-            <p className="text-[14px] font-medium text-[var(--ink)]">
+            <p className="text-[14px] font-medium text-[var(--accent-ink)]">
               Draft · updates until the trip is closed
             </p>
           )}

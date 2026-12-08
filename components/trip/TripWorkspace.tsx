@@ -59,6 +59,20 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
     }, 4500);
   }, []);
 
+  const [isVisible, setIsVisible] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    setMemberId(getTripMemberId(tripId));
+    if (typeof document !== 'undefined') {
+      setIsVisible(document.visibilityState !== 'hidden');
+    }
+    if (typeof navigator !== 'undefined') {
+      setIsOnline(navigator.onLine);
+    }
+  }, [tripId]);
+
   const tripKey = memberId ? `/api/trips/${tripId}` : null;
   const summaryKey = memberId ? `/api/trips/${tripId}/summary` : null;
 
@@ -70,7 +84,11 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
   } = useSWR<TripPayload>(
     tripKey,
     (url: string) => apiFetch<TripPayload>(url, {}, memberId),
-    { refreshInterval: 4000, revalidateOnFocus: true },
+    {
+      refreshInterval: isVisible && isOnline ? 4000 : 0,
+      revalidateOnFocus: true,
+      onSuccess: () => setLastUpdatedAt(Date.now()),
+    },
   );
 
   const {
@@ -80,12 +98,41 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
   } = useSWR<SummaryPayload>(
     summaryKey,
     (url: string) => apiFetch<SummaryPayload>(url, {}, memberId),
-    { refreshInterval: 4000, revalidateOnFocus: true },
+    {
+      refreshInterval: isVisible && isOnline ? 4000 : 0,
+      revalidateOnFocus: true,
+      onSuccess: () => setLastUpdatedAt(Date.now()),
+    },
   );
 
   const refreshAll = useCallback(async () => {
     await Promise.all([mutateTrip(), mutateSummary()]);
+    setLastUpdatedAt(Date.now());
   }, [mutateTrip, mutateSummary]);
+
+  useEffect(() => {
+    const onVis = () => {
+      const visible = document.visibilityState !== 'hidden';
+      setIsVisible(visible);
+      if (visible && memberId) {
+        void refreshAll();
+      }
+    };
+    const onOnline = () => {
+      setIsOnline(true);
+      if (memberId) void refreshAll();
+    };
+    const onOffline = () => setIsOnline(false);
+
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [memberId, refreshAll]);
 
   if (memberId === undefined || (memberId && tripLoading && !tripData)) {
     return (
@@ -158,6 +205,11 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
       {/* 2-line Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto max-w-4xl px-4 py-3 space-y-1">
+          {!isOnline && (
+            <div className="mb-1 rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)]">
+              Offline · Showing last synced data
+            </div>
+          )}
           {/* Line 1: Trip name (28px bold) + status badge */}
           <div className="flex items-center justify-between gap-3">
             <h1 className="truncate text-[28px] leading-tight font-bold text-[var(--ink)]">
@@ -167,14 +219,21 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
               {isClosed ? 'Closed' : 'Active'}
             </Badge>
           </div>
-          {/* Line 2: Delhi -> Udaipur · Dec 1-6 · ₹ */}
-          <p className="truncate text-[14px] font-medium text-[var(--muted)]">
-            {trip.origin} → {trip.destination} ·{' '}
-            <span className="tabular-amount">
-              {formatDateRange(trip.start_date, trip.end_date)}
-            </span>{' '}
-            · <span className="tabular-amount">{currencySym}</span>
-          </p>
+          {/* Line 2: Delhi -> Udaipur · Dec 1-6 · ₹ · Updated just now */}
+          <div className="flex items-center justify-between gap-2 text-[14px] font-medium text-[var(--muted)]">
+            <p className="truncate">
+              {stops[0]?.name ?? trip.origin} → {stops[stops.length - 1]?.name ?? trip.destination} ·{' '}
+              <span className="tabular-amount">
+                {formatDateRange(trip.start_date, trip.end_date)}
+              </span>{' '}
+              · <span className="tabular-amount">{currencySym}</span>
+            </p>
+            {lastUpdatedAt !== null && (
+              <span className="shrink-0 text-[12px] text-[var(--muted)]">
+                Updated just now
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Desktop top nav */}
@@ -192,8 +251,8 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-pill)] px-4 text-[14px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   active
-                    ? 'bg-[var(--ink)] text-[var(--bg)]'
-                    : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--bg)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--elevated)]/50'
                 }`}
               >
                 <Icon className="h-4 w-4" strokeWidth={1.75} />
@@ -246,6 +305,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             trip={trip}
             currentMember={currentMember}
             members={members}
+            expenses={expenses}
             hasExpenses={expenses.length > 0}
             summary={summaryData}
             memberId={memberId}
@@ -271,7 +331,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
       {/* Mobile bottom nav */}
       <nav
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 px-1.5 py-1.5"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 gap-1 px-1.5 py-1.5"
         aria-label="Mobile trip navigation"
       >
         {TABS.map((tab) => {
@@ -282,14 +342,14 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-pill)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
+              className={`min-h-[48px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-inner)] px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                 active
-                  ? 'bg-[var(--ink)] text-[var(--bg)]'
+                  ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
                   : 'text-[var(--muted)]'
               }`}
             >
-              <Icon className="h-4 w-4" strokeWidth={1.75} />
-              <span className="text-[14px] leading-none font-medium">
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span className="text-[12px] leading-none font-medium truncate max-w-full">
                 {tab.label}
               </span>
             </button>

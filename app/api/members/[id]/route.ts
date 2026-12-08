@@ -41,11 +41,6 @@ export async function PATCH(
     return auth.response;
   }
 
-  const adminError = requireAdmin(auth.ctx.member);
-  if (adminError) {
-    return adminError;
-  }
-
   const openError = requireOpenTrip(auth.ctx.trip);
   if (openError) {
     return openError;
@@ -56,15 +51,50 @@ export async function PATCH(
     return parsed.response;
   }
 
+  const isOnlySelfRename =
+    auth.ctx.member.id === id &&
+    parsed.data.name !== undefined &&
+    parsed.data.joined_on === undefined &&
+    parsed.data.left_on === undefined &&
+    parsed.data.role === undefined;
+
+  if (!isOnlySelfRename) {
+    const adminError = requireAdmin(auth.ctx.member);
+    if (adminError) {
+      return adminError;
+    }
+  }
+
+  if (parsed.data.name !== undefined) {
+    const { data: tripMembers, error: namesError } = await supabase
+      .from('members')
+      .select('id, name')
+      .eq('trip_id', targetMember.trip_id)
+      .neq('id', id);
+
+    if (namesError) {
+      return jsonError(namesError.message, 500);
+    }
+
+    const normalized = parsed.data.name.trim().toLowerCase();
+    const duplicate = (tripMembers ?? []).some(
+      (m) => m.name.trim().toLowerCase() === normalized,
+    );
+    if (duplicate) {
+      return jsonError('Another member in this trip already uses that name.', 409);
+    }
+  }
+
   const nextJoinedOn = parsed.data.joined_on ?? targetMember.joined_on;
   const nextLeftOn =
     parsed.data.left_on !== undefined ? parsed.data.left_on : targetMember.left_on;
+  const nextRole = parsed.data.role ?? targetMember.role;
 
   if (nextLeftOn !== null && nextLeftOn < nextJoinedOn) {
     return jsonError('left_on cannot be before joined_on.', 400);
   }
 
-  if (targetMember.role === 'admin' && nextLeftOn !== null) {
+  if (targetMember.role === 'admin' && (nextLeftOn !== null || nextRole !== 'admin')) {
     const { count: otherAdminsCount, error: adminCountError } = await supabase
       .from('members')
       .select('id', { count: 'exact', head: true })
@@ -76,16 +106,22 @@ export async function PATCH(
       return jsonError(adminCountError.message, 500);
     }
     if ((otherAdminsCount ?? 0) === 0) {
-      return jsonError('The only admin cannot be marked as left.', 400);
+      return jsonError('At least one admin must remain on the trip.', 400);
     }
+  }
+
+  const updates: Record<string, unknown> = {
+    joined_on: nextJoinedOn,
+    left_on: nextLeftOn,
+    role: nextRole,
+  };
+  if (parsed.data.name !== undefined) {
+    updates.name = parsed.data.name;
   }
 
   const { data: updated, error: updateError } = await supabase
     .from('members')
-    .update({
-      joined_on: nextJoinedOn,
-      left_on: nextLeftOn,
-    })
+    .update(updates)
     .eq('id', id)
     .select('*')
     .single<MemberRow>();

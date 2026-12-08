@@ -95,6 +95,29 @@ export async function PATCH(
     );
   }
 
+  if (parsed.data.name !== undefined) {
+    const { data: orderedStops } = await supabase
+      .from('stops')
+      .select('id, name')
+      .eq('trip_id', existing.trip_id)
+      .order('position', { ascending: true });
+    if (orderedStops && orderedStops.length > 0) {
+      const tripUpdates: Record<string, string> = {};
+      if (orderedStops[0].id === updated.id) {
+        tripUpdates.origin = updated.name;
+      }
+      if (orderedStops[orderedStops.length - 1].id === updated.id) {
+        tripUpdates.destination = updated.name;
+      }
+      if (Object.keys(tripUpdates).length > 0) {
+        await supabase
+          .from('trips')
+          .update(tripUpdates)
+          .eq('id', existing.trip_id);
+      }
+    }
+  }
+
   return NextResponse.json({ stop: updated });
 }
 

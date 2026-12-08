@@ -363,6 +363,7 @@ export function ExpensesTab({
         trip={trip}
         currentMember={currentMember}
         members={members}
+        expenses={expenses}
         editingExpense={editingExpense}
         memberId={memberId}
         onRefresh={onRefresh}
