@@ -43,6 +43,26 @@ function legMinutes(cur: StopRow, nxt: StopRow): number | null {
   return mins > 0 ? mins : null;
 }
 
+function toLocalDateTimeInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatStopTime(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function RouteTab({
   trip,
   stops,
@@ -72,6 +92,8 @@ export function RouteTab({
   // Edit stop sheet
   const [editingStop, setEditingStop] = useState<StopRow | null>(null);
   const [editName, setEditName] = useState('');
+  const [editArrive, setEditArrive] = useState('');
+  const [editDepart, setEditDepart] = useState('');
   const [editStay, setEditStay] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editLoading, setEditLoading] = useState(false);
@@ -209,6 +231,8 @@ export function RouteTab({
   function openEditSheet(stop: StopRow) {
     setEditingStop(stop);
     setEditName(stop.name);
+    setEditArrive(toLocalDateTimeInput(stop.arrive_at));
+    setEditDepart(toLocalDateTimeInput(stop.depart_at));
     setEditStay(stop.stay_minutes !== null ? String(stop.stay_minutes) : '');
     setEditNotes(stop.notes ?? '');
   }
@@ -225,6 +249,8 @@ export function RouteTab({
           body: JSON.stringify({
             version: editingStop.version,
             name: editName,
+            arrive_at: editArrive ? new Date(editArrive).toISOString() : null,
+            depart_at: editDepart ? new Date(editDepart).toISOString() : null,
             stay_minutes: editStay ? Number.parseInt(editStay, 10) : null,
             notes: editNotes.trim() || null,
           }),
@@ -283,6 +309,8 @@ export function RouteTab({
                 const isLast = index === stops.length - 1;
                 const nextStop = !isLast ? stops[index + 1] : null;
                 const stayLabel = formatDuration(stop.stay_minutes);
+                const arriveLabel = formatStopTime(stop.arrive_at);
+                const departLabel = formatStopTime(stop.depart_at);
                 const durationMins = nextStop ? legMinutes(stop, nextStop) : null;
                 const isBusy = busyStopId === stop.id;
 
@@ -359,9 +387,13 @@ export function RouteTab({
                             {stop.notes}
                           </p>
                         )}
-                        {stayLabel && (
+                        {(arriveLabel || departLabel || stayLabel) && (
                           <p className="font-money text-[11px] text-[var(--muted)]">
-                            Stay {stayLabel}
+                            {arriveLabel ? `Arr ${arriveLabel}` : ''}
+                            {arriveLabel && departLabel ? ' · ' : ''}
+                            {departLabel ? `Dep ${departLabel}` : ''}
+                            {(arriveLabel || departLabel) && stayLabel ? ' · ' : ''}
+                            {stayLabel ? `Stay ${stayLabel}` : ''}
                           </p>
                         )}
                       </div>
@@ -491,6 +523,22 @@ export function RouteTab({
             onChange={(e) => setEditName(e.target.value)}
             required
           />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              id="edit-stop-arrive"
+              type="datetime-local"
+              label="Planned arrival (optional)"
+              value={editArrive}
+              onChange={(e) => setEditArrive(e.target.value)}
+            />
+            <Input
+              id="edit-stop-depart"
+              type="datetime-local"
+              label="Planned departure (optional)"
+              value={editDepart}
+              onChange={(e) => setEditDepart(e.target.value)}
+            />
+          </div>
           <Input
             id="edit-stop-stay"
             label="Planned stay (minutes, optional)"

@@ -11,6 +11,7 @@ import {
   Card,
   Input,
   OverflowMenu,
+  Select,
 } from '@/components/ui';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import { formatDateRange, formatDateShort } from '@/lib/client/format';
@@ -20,6 +21,7 @@ export function PeopleTab({
   trip,
   currentMember,
   members,
+  hasExpenses,
   summary,
   memberId,
   onRefresh,
@@ -28,6 +30,7 @@ export function PeopleTab({
   trip: TripRow;
   currentMember: MemberRow;
   members: MemberRow[];
+  hasExpenses: boolean;
   summary: SummaryPayload | undefined;
   memberId: string;
   onRefresh: () => Promise<void>;
@@ -39,6 +42,14 @@ export function PeopleTab({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Edit trip sheet (admin only)
+  const [editTripOpen, setEditTripOpen] = useState(false);
+  const [tripName, setTripName] = useState(trip.name);
+  const [tripStart, setTripStart] = useState(trip.start_date);
+  const [tripEnd, setTripEnd] = useState(trip.end_date);
+  const [tripCurrency, setTripCurrency] = useState(trip.currency);
+  const [tripSaving, setTripSaving] = useState(false);
 
   const [editingMember, setEditingMember] = useState<MemberRow | null>(null);
   const [joinedOn, setJoinedOn] = useState('');
@@ -62,6 +73,44 @@ export function PeopleTab({
     navigator.clipboard?.writeText(`${origin}/join?code=${trip.join_code}`);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
+  }
+
+  function openEditTrip() {
+    setTripName(trip.name);
+    setTripStart(trip.start_date);
+    setTripEnd(trip.end_date);
+    setTripCurrency(trip.currency);
+    setEditTripOpen(true);
+  }
+
+  async function handleSaveTrip(e: FormEvent) {
+    e.preventDefault();
+    setTripSaving(true);
+    try {
+      await apiFetch(
+        `/api/trips/${trip.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: tripName,
+            start_date: tripStart,
+            end_date: tripEnd,
+            ...(hasExpenses ? {} : { currency: tripCurrency }),
+          }),
+        },
+        memberId,
+      );
+      setEditTripOpen(false);
+      await onRefresh();
+      showToast('success', 'Trip settings updated.');
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not update trip settings.',
+      );
+    } finally {
+      setTripSaving(false);
+    }
   }
 
   function openEditDates(member: MemberRow) {
@@ -135,14 +184,21 @@ export function PeopleTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
         <h2 className="font-serif text-xl text-[var(--text)]">
           People ({members.length})
         </h2>
-        <Button size="sm" onClick={() => setInviteOpen(true)}>
-          <Plus className="h-4 w-4" strokeWidth={1.5} />
-          Invite
-        </Button>
+        <div className="flex items-center gap-2">
+          {isAdmin && !isClosed && (
+            <Button variant="secondary" size="sm" onClick={openEditTrip}>
+              Edit trip
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setInviteOpen(true)}>
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            Invite
+          </Button>
+        </div>
       </div>
 
       {/* Members list */}
@@ -222,6 +278,69 @@ export function PeopleTab({
           })}
         </div>
       </Card>
+
+      {/* Admin edit trip sheet */}
+      <BottomSheet
+        open={editTripOpen}
+        onClose={() => setEditTripOpen(false)}
+        title="Edit trip settings"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSaveTrip} className="space-y-4">
+          <Input
+            id="edit-trip-name"
+            label="Trip name"
+            value={tripName}
+            onChange={(e) => setTripName(e.target.value)}
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              id="edit-trip-start"
+              type="date"
+              label="Start date"
+              value={tripStart}
+              onChange={(e) => setTripStart(e.target.value)}
+              required
+            />
+            <Input
+              id="edit-trip-end"
+              type="date"
+              label="End date"
+              value={tripEnd}
+              min={tripStart}
+              onChange={(e) => setTripEnd(e.target.value)}
+              required
+            />
+          </div>
+          <Select
+            id="edit-trip-currency"
+            label="Currency"
+            value={tripCurrency}
+            disabled={hasExpenses}
+            hint={
+              hasExpenses
+                ? 'Currency is locked once an expense has been added.'
+                : undefined
+            }
+            onChange={(e) => setTripCurrency(e.target.value)}
+          >
+            <option value="INR">INR (₹)</option>
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="JPY">JPY (¥)</option>
+          </Select>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditTripOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={tripSaving}>
+              Save trip
+            </Button>
+          </div>
+        </form>
+      </BottomSheet>
 
       {/* Invite bottom sheet */}
       <BottomSheet
