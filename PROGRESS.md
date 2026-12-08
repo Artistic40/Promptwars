@@ -514,3 +514,29 @@ Advance API status 503 (payments table absent in DB); verified via applyConfirme
 - Screenshots saved in `docs/screenshots/`:
   - Light: `390-light-billing-items.png`, `390-light-billing-nights.png`, `390-light-billing-query.png`, `390-light-billing-guest.png`, `390-light-billing-rules.png`
   - Dark: `390-dark-billing-items.png`, `390-dark-billing-guest.png`, `390-dark-billing-balances-guest.png`, `390-dark-billing-advances.png`
+
+---
+
+## Live Database Sync & Verification (`DB: apply missing tables and grants`)
+
+### `npx tsx audit/db-sync.ts` & `npx tsx audit/db-check.ts`
+- `audit/db-sync.ts`: Connected via SSL (`DATABASE_URL`), refreshed `service_role` grants + default privileges, ran `NOTIFY pgrst, 'reload schema'`, and waited 10s.
+- `audit/db-check.ts`: **Failures: 0** — all columns of `trips` (including `pinned_note`, `large_expense_minor`), `members` (including `is_guest`, `covered_by`), `stops`, `expenses`, `expense_shares`, `expense_flags`, `payments`, `trip_updates`, and all 3 stop RPCs (`insert_stop_after`, `move_stop`, `delete_stop`) passed.
+
+### Live API Verification (`npx tsx audit/db-api-verify.ts`)
+```text
+1. Pinned note PATCH status: 200 | GET pinned_note: "Ground rules: log expenses same day."
+2a. Payment pending created: 0da30a06-e5cf-43db-9220-61b2a143cc02 status= pending
+2b. Payment confirmed: 0da30a06-e5cf-43db-9220-61b2a143cc02 status= confirmed
+3. Advance recorded: b04a96be-042a-4b3c-af1d-c2321732ebb7 kind= advance status= confirmed amount_minor= 100000
+4. Activity entry in trip_updates: [{"kind":"expense_flag","message":"Riya queried \"Cab\""}]
+```
+
+### `npx tsx scripts/smoke-test.ts`
+```text
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), second=200 (4e09c612-d884-4dbb-8561-5e99e949b245)
+```

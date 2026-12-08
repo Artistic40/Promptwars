@@ -31,6 +31,7 @@ const SCHEMA_SPEC: Record<string, string[]> = {
     'join_code',
     'status',
     'large_expense_minor',
+    'pinned_note',
     'created_at',
   ],
   members: [
