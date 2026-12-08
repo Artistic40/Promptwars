@@ -266,7 +266,7 @@ export function ExpenseFormModal({
       onClose={onClose}
       title={editingExpense ? 'Edit expense' : 'Add expense'}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <Input
           id="exp-title"
           label="Title"
@@ -276,7 +276,7 @@ export function ExpenseFormModal({
           required
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2.5">
           <Input
             id="exp-amount"
             label={`Amount (${trip.currency})`}
@@ -300,7 +300,7 @@ export function ExpenseFormModal({
         </div>
 
         {/* Category chips */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <span className="block text-xs font-medium text-[var(--muted)]">
             Category
           </span>
@@ -342,7 +342,7 @@ export function ExpenseFormModal({
         </label>
 
         {/* Split type toggle */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <span className="block text-xs font-medium text-[var(--muted)]">
             Split type
           </span>
@@ -352,7 +352,7 @@ export function ExpenseFormModal({
                 key={mode}
                 type="button"
                 onClick={() => setSplitType(mode)}
-                className={`min-h-[38px] rounded-[6px] text-sm font-medium capitalize cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[38px] rounded-[6px] text-sm font-medium capitalize cursor-pointer ${
                   splitType === mode
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -365,7 +365,7 @@ export function ExpenseFormModal({
         </div>
 
         {/* Participants */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--muted)]">
               Split between
@@ -394,11 +394,11 @@ export function ExpenseFormModal({
               return (
                 <div
                   key={member.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 ${
+                  className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 ${
                     !eligible && !overridden ? 'opacity-50' : ''
                   }`}
                 >
-                  <label className="flex items-center gap-2 min-h-[36px] text-sm text-[var(--text)] cursor-pointer">
+                  <label className="flex items-center gap-2 min-h-[44px] text-sm text-[var(--text)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -416,7 +416,7 @@ export function ExpenseFormModal({
 
                   <div className="flex items-center gap-2">
                     {!eligible && isAdmin && (
-                      <label className="flex items-center gap-1.5 min-h-[36px] text-xs text-[var(--accent)] cursor-pointer">
+                      <label className="flex items-center gap-1.5 min-h-[44px] text-xs text-[var(--accent)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={overridden}
@@ -451,7 +451,7 @@ export function ExpenseFormModal({
                             [member.id]: e.target.value,
                           }))
                         }
-                        className="w-24 min-h-[36px] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-right font-money text-xs text-[var(--text)]"
+                        className="w-24 min-h-[44px] sm:min-h-[36px] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-right font-money text-xs text-[var(--text)]"
                       />
                     )}
                   </div>
@@ -462,12 +462,12 @@ export function ExpenseFormModal({
         </div>
 
         {error && (
-          <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
+          <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
             {error}
           </p>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-[var(--surface)] border-t border-[var(--border)] flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

@@ -388,7 +388,7 @@ export function RouteTab({
                             type="button"
                             onClick={() => setAddAfterStop(stop)}
                             aria-label={`Add stop after ${stop.name}`}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                           >
                             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                           </button>

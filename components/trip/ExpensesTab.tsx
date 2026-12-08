@@ -123,7 +123,7 @@ export function ExpensesTab({
   const totalCostMinor = summary?.totalCostMinor ?? 0;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-24 sm:pb-8">
       {/* Sticky total line */}
       <div className="sticky top-[68px] sm:top-[116px] z-20 bg-[var(--bg)] py-2 border-b border-[var(--border)] flex items-center justify-between">
         <span className="font-money text-xs text-[var(--muted)]">

@@ -178,7 +178,7 @@ export function PeopleTab({
                       <button
                         type="button"
                         onClick={() => openEditDates(member)}
-                        className="font-money text-xs text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center font-money text-xs text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
                       >
                         {stayWindow}
                         {member.left_on ? ` · Left ${formatDateShort(member.left_on)}` : ''}

@@ -44,7 +44,7 @@ export function LegPill({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-xs font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)] disabled:opacity-70 cursor-pointer"
+      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-xs font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)] disabled:opacity-70 cursor-pointer"
     >
       <Icon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.5} />
       <span>{mode ? info.label : 'Set mode'}</span>

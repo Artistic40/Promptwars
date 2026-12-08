@@ -226,7 +226,7 @@ export default function LandingPage() {
                   required
                 />
                 {createError && (
-                  <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
+                  <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
                     {createError}
                   </p>
                 )}
@@ -264,7 +264,7 @@ export default function LandingPage() {
                   required
                 />
                 {joinError && (
-                  <p className="rounded-[var(--radius)] border border-[var(--red)]/50 bg-[var(--red)]/10 px-3 py-2 text-xs text-[var(--red)]">
+                  <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
                     {joinError}
                   </p>
                 )}

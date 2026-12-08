@@ -19,11 +19,11 @@ export function ToastBanner({
 
   const isError = toast.type === 'error';
   return (
-    <div className="fixed bottom-24 sm:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50">
+    <div className="fixed top-3 right-3 left-3 sm:top-auto sm:bottom-6 sm:right-6 sm:left-auto sm:max-w-md z-50 pointer-events-none">
       <div
-        className={`flex items-center justify-between gap-3 rounded-[var(--radius)] border px-4 py-3 bg-[var(--surface)] ${
+        className={`pointer-events-auto flex items-center justify-between gap-3 rounded-[var(--radius)] border px-4 py-3 bg-[var(--surface)] ${
           isError
-            ? 'border-[var(--red)] text-[var(--red)]'
+            ? 'border-[var(--red)] text-[var(--text)] border-l-4 border-l-[var(--red)]'
             : 'border-[var(--teal)] text-[var(--teal)]'
         }`}
         role="status"
