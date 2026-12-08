@@ -590,3 +590,12 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - Added Vitest unit test in `lib/client/__tests__/expense-ux.test.ts`:
   - `normalizeJoinCode strips surrounding/internal whitespace, uppercases, and caps at 6 chars` (`" M4DA5E "` -> `"M4DA5E"`) — PASS (1ms)
   - Full suite: `5 passed (5)`, `41 passed (41)`.
+
+## Step 7: B6 — Batch Demo Trip Inserts
+- Updated `app/api/demo/route.ts` to batch all 5 stops (`Delhi`, `Jaipur`, `Ajmer`, `Pushkar`, `Udaipur`) into a single `stops` insert and execute all 7 `create_expense_with_shares` RPCs in parallel with `stops` via `Promise.all` (reducing sequential DB roundtrips from 22 to 3).
+- Added `lib/api/__tests__/demo-route.test.ts` verifying 5 ordered stops, 7 `create_expense_with_shares` calls, net sum `0`, and valid debt simplification (`6 passed (6)`, `42 passed (42)`).
+- Timed 3 runs of `POST /api/demo` against local `next start -p 3100` (and cleaned up the 3 demo trips):
+  - Run 1 (cold connection): `status=201`, `4421ms`
+  - Run 2: `status=201`, `2037ms`
+  - Run 3: `status=201`, `2997ms`
+  - Median `2997ms` (< 4s target).

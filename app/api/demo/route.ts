@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase';
 import { parseAmount, splitEqual } from '@/lib/money';
 import { jsonError } from '@/lib/api/auth';
 import { generateJoinCode } from '@/lib/api/joinCode';
-import type { MemberRow, StopRow, TripRow } from '@/lib/api/types';
+import type { MemberRow, TripRow } from '@/lib/api/types';
 
 export async function POST() {
   const supabase = getSupabaseAdmin();
@@ -67,101 +67,57 @@ export async function POST() {
   const karan = members.find((m) => m.name === 'Karan')!;
   const neha = members.find((m) => m.name === 'Neha')!;
 
-  // Initial route: Delhi -> Udaipur, then insert Jaipur, Pushkar, and Ajmer (between Jaipur and Pushkar)
+  // Route: Delhi -> Jaipur -> Ajmer -> Pushkar -> Udaipur (batched in one insert)
   // Travel legs: Delhi->Jaipur 5h (train), Jaipur->Ajmer 2.5h (cab), Ajmer->Pushkar 45m (cab), Pushkar->Udaipur 6h (bus)
-  const { data: baseStops, error: baseStopsError } = await supabase
-    .from('stops')
-    .insert([
-      {
-        trip_id: trip.id,
-        position: 0,
-        name: 'Delhi',
-        depart_at: '2026-12-01T06:00:00Z',
-        mode_to_next: 'train',
-        notes: 'Morning Shatabdi Express departure',
-      },
-      {
-        trip_id: trip.id,
-        position: 1,
-        name: 'Udaipur',
-        arrive_at: '2026-12-03T14:00:00Z',
-        stay_minutes: 2880,
-        mode_to_next: null,
-        notes: 'Lake Pichola & Old City',
-      },
-    ])
-    .select('*')
-    .order('position', { ascending: true })
-    .returns<StopRow[]>();
-
-  if (baseStopsError || !baseStops || baseStops.length < 2) {
-    await supabase.from('trips').delete().eq('id', trip.id);
-    return jsonError(baseStopsError?.message ?? 'Failed to create demo stops.', 500);
-  }
-
-  const delhiStop = baseStops[0];
-
-  const { data: jaipurStop, error: jaipurErr } = await supabase
-    .rpc('insert_stop_after', {
-      p_trip_id: trip.id,
-      p_after_stop_id: delhiStop.id,
-      p_name: 'Jaipur',
-      p_arrive_at: '2026-12-01T11:00:00Z',
-      p_depart_at: '2026-12-02T11:00:00Z',
-      p_stay_minutes: 1440,
-      p_notes: 'Amber Fort & Pink City',
-    })
-    .single<StopRow>();
-
-  if (jaipurErr || !jaipurStop) {
-    await supabase.from('trips').delete().eq('id', trip.id);
-    return jsonError(jaipurErr?.message ?? 'Failed to insert Jaipur stop.', 500);
-  }
-
-  // Set Jaipur -> next mode to 'car' (cab)
-  await supabase
-    .from('stops')
-    .update({ mode_to_next: 'car', version: jaipurStop.version + 1 })
-    .eq('id', jaipurStop.id);
-
-  const { data: pushkarStop, error: pushkarErr } = await supabase
-    .rpc('insert_stop_after', {
-      p_trip_id: trip.id,
-      p_after_stop_id: jaipurStop.id,
-      p_name: 'Pushkar',
-      p_arrive_at: '2026-12-02T17:15:00Z',
-      p_depart_at: '2026-12-03T08:00:00Z',
-      p_stay_minutes: 720,
-      p_notes: 'Pushkar Lake & evening aarti',
-    })
-    .single<StopRow>();
-
-  if (pushkarErr || !pushkarStop) {
-    await supabase.from('trips').delete().eq('id', trip.id);
-    return jsonError(pushkarErr?.message ?? 'Failed to insert Pushkar stop.', 500);
-  }
-
-  // Set Pushkar -> Udaipur mode to 'bus'
-  await supabase
-    .from('stops')
-    .update({ mode_to_next: 'bus', version: pushkarStop.version + 1 })
-    .eq('id', pushkarStop.id);
-
-  // Insert Ajmer between Jaipur and Pushkar using the real insert_stop_after RPC
-  const { error: ajmerErr } = await supabase.rpc('insert_stop_after', {
-    p_trip_id: trip.id,
-    p_after_stop_id: jaipurStop.id,
-    p_name: 'Ajmer',
-    p_arrive_at: '2026-12-02T13:30:00Z',
-    p_depart_at: '2026-12-02T16:30:00Z',
-    p_stay_minutes: 180,
-    p_notes: 'Quick stopover en route to Pushkar',
-  });
-
-  if (ajmerErr) {
-    await supabase.from('trips').delete().eq('id', trip.id);
-    return jsonError(ajmerErr.message, 500);
-  }
+  const stopsRows = [
+    {
+      trip_id: trip.id,
+      position: 0,
+      name: 'Delhi',
+      depart_at: '2026-12-01T06:00:00Z',
+      mode_to_next: 'train',
+      notes: 'Morning Shatabdi Express departure',
+    },
+    {
+      trip_id: trip.id,
+      position: 1,
+      name: 'Jaipur',
+      arrive_at: '2026-12-01T11:00:00Z',
+      depart_at: '2026-12-02T11:00:00Z',
+      stay_minutes: 1440,
+      mode_to_next: 'car',
+      notes: 'Amber Fort & Pink City',
+    },
+    {
+      trip_id: trip.id,
+      position: 2,
+      name: 'Ajmer',
+      arrive_at: '2026-12-02T13:30:00Z',
+      depart_at: '2026-12-02T16:30:00Z',
+      stay_minutes: 180,
+      mode_to_next: 'car',
+      notes: 'Quick stopover en route to Pushkar',
+    },
+    {
+      trip_id: trip.id,
+      position: 3,
+      name: 'Pushkar',
+      arrive_at: '2026-12-02T17:15:00Z',
+      depart_at: '2026-12-03T08:00:00Z',
+      stay_minutes: 720,
+      mode_to_next: 'bus',
+      notes: 'Pushkar Lake & evening aarti',
+    },
+    {
+      trip_id: trip.id,
+      position: 4,
+      name: 'Udaipur',
+      arrive_at: '2026-12-03T14:00:00Z',
+      stay_minutes: 2880,
+      mode_to_next: null,
+      notes: 'Lake Pichola & Old City',
+    },
+  ];
 
   const day1Ids = [aman.id, riya.id, karan.id];
   const allIds = [aman.id, riya.id, karan.id, neha.id];
@@ -241,44 +197,46 @@ export async function POST() {
     },
   ];
 
-  for (const item of demoExpenses) {
-    const { data: exp, error: expErr } = await supabase
-      .from('expenses')
-      .insert({
-        trip_id: trip.id,
-        title: item.title,
-        amount_minor: item.amount_minor,
-        category: item.category,
-        expense_date: item.expense_date,
-        paid_by: item.paid_by,
-        split_type: item.split_type,
-        is_fixed: item.is_fixed,
-        created_by: aman.id,
-      })
-      .select('id')
-      .single<{ id: string }>();
+  const [stopsRes, ...expenseResults] = await Promise.all([
+    supabase.from('stops').insert(stopsRows),
+    ...demoExpenses.map((item, idx) => {
+      const sharesMap = splitEqual(item.amount_minor, item.participants);
+      const shareRows = Object.entries(sharesMap).map(([memberId, shareMinor]) => ({
+        member_id: memberId,
+        share_minor: shareMinor,
+        is_override: false,
+      }));
+      return supabase.rpc('create_expense_with_shares', {
+        p_trip_id: trip.id,
+        p_title: item.title,
+        p_amount_minor: item.amount_minor,
+        p_category: item.category,
+        p_expense_date: item.expense_date,
+        p_paid_by: item.paid_by,
+        p_split_type: item.split_type,
+        p_is_fixed: item.is_fixed,
+        p_items: null,
+        p_extra_minor: null,
+        p_payment_method: null,
+        p_stay_from: null,
+        p_stay_to: null,
+        p_created_by: aman.id,
+        p_request_id: `demo-${trip.id}-${idx}`,
+        p_override: false,
+        p_shares: shareRows,
+      });
+    }),
+  ]);
 
-    if (expErr || !exp) {
-      await supabase.from('trips').delete().eq('id', trip.id);
-      return jsonError(expErr?.message ?? 'Failed to insert demo expense.', 500);
-    }
+  if (stopsRes.error) {
+    await supabase.from('trips').delete().eq('id', trip.id);
+    return jsonError(stopsRes.error.message, 500);
+  }
 
-    const sharesMap = splitEqual(item.amount_minor, item.participants);
-    const shareRows = Object.entries(sharesMap).map(([memberId, shareMinor]) => ({
-      expense_id: exp.id,
-      member_id: memberId,
-      share_minor: shareMinor,
-      is_override: false,
-    }));
-
-    const { error: shareErr } = await supabase
-      .from('expense_shares')
-      .insert(shareRows);
-
-    if (shareErr) {
-      await supabase.from('trips').delete().eq('id', trip.id);
-      return jsonError(shareErr.message, 500);
-    }
+  const failedExpense = expenseResults.find((r) => r.error);
+  if (failedExpense?.error) {
+    await supabase.from('trips').delete().eq('id', trip.id);
+    return jsonError(failedExpense.error.message, 500);
   }
 
   return NextResponse.json(
