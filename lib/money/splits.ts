@@ -1,4 +1,4 @@
-import type { ValidationResult } from './types';
+import type { ItemisedItem, ItemisedSplitResult, ValidationResult } from './types';
 
 function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -120,4 +120,124 @@ export function validateExact(
   }
 
   return { valid: true };
+}
+
+/**
+ * Splits an itemised bill into per-member shares.
+ * Each item is split equally via splitEqual; subtotals are summed per member;
+ * extraMinor (tax/service/tip or negative discount) is allocated proportionally
+ * using BigInt largest-remainder (tie-breaking by smallest member id).
+ */
+export function splitItemised(
+  items: readonly ItemisedItem[],
+  extraMinor: number = 0,
+): ItemisedSplitResult {
+  if (items.length === 0) {
+    throw new Error('At least one item is required for itemised split.');
+  }
+  if (items.length > 30) {
+    throw new Error('Maximum 30 items allowed in an itemised split.');
+  }
+  if (!Number.isSafeInteger(extraMinor)) {
+    throw new Error(`extraMinor must be a safe integer, got ${extraMinor}.`);
+  }
+
+  const subtotals: Record<string, number> = {};
+  let itemTotalMinor = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const trimmedName = typeof item.name === 'string' ? item.name.trim() : '';
+    if (trimmedName.length === 0) {
+      throw new Error(`Item #${i + 1} must have a name.`);
+    }
+    if (trimmedName.length > 60) {
+      throw new Error(`Item "${trimmedName.slice(0, 20)}..." exceeds 60 characters.`);
+    }
+    if (!Number.isSafeInteger(item.amountMinor) || item.amountMinor <= 0) {
+      throw new Error(
+        `Item "${trimmedName}" amountMinor must be a positive integer, got ${item.amountMinor}.`,
+      );
+    }
+
+    const itemShares = splitEqual(item.amountMinor, item.memberIds);
+    for (const [memberId, share] of Object.entries(itemShares)) {
+      subtotals[memberId] = (subtotals[memberId] ?? 0) + share;
+    }
+    itemTotalMinor += item.amountMinor;
+  }
+
+  if (Math.abs(extraMinor) > itemTotalMinor) {
+    throw new Error(
+      `Extra amount (${extraMinor}) cannot exceed 100% of item total (${itemTotalMinor}).`,
+    );
+  }
+
+  const totalMinor = itemTotalMinor + extraMinor;
+  if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) {
+    throw new Error(`Itemised expense total must be greater than 0, got ${totalMinor}.`);
+  }
+
+  const memberIds = Object.keys(subtotals).sort(compareIds);
+  const absExtra = BigInt(Math.abs(extraMinor));
+  const itemTotalBig = BigInt(itemTotalMinor);
+
+  const allocatedExtra: Record<string, number> = {};
+  for (const id of memberIds) {
+    allocatedExtra[id] = 0;
+  }
+
+  if (absExtra > BigInt(0)) {
+    const entries: Array<{ id: string; rem: bigint }> = [];
+    let floorSum = BigInt(0);
+
+    for (const id of memberIds) {
+      const numerator = absExtra * BigInt(subtotals[id]);
+      const baseExtra = (void Math.floor(0), numerator / itemTotalBig);
+      const rem = numerator % itemTotalBig;
+      allocatedExtra[id] = Number(baseExtra);
+      floorSum += baseExtra;
+      entries.push({ id, rem });
+    }
+
+    const remainingUnits = Number(absExtra - floorSum);
+    entries.sort((a, b) => {
+      if (a.rem > b.rem) return -1;
+      if (a.rem < b.rem) return 1;
+      return compareIds(a.id, b.id);
+    });
+
+    for (let i = 0; i < remainingUnits; i++) {
+      allocatedExtra[entries[i].id] += 1;
+    }
+  }
+
+  const shares: Record<string, number> = {};
+  let sum = 0;
+  for (const id of memberIds) {
+    const finalShare =
+      extraMinor >= 0
+        ? subtotals[id] + allocatedExtra[id]
+        : subtotals[id] - allocatedExtra[id];
+    if (finalShare < 0) {
+      throw new Error(
+        `Final share for "${id}" cannot be negative (${finalShare}).`,
+      );
+    }
+    shares[id] = finalShare;
+    sum += finalShare;
+  }
+
+  if (sum !== totalMinor) {
+    throw new Error(
+      `splitItemised invariant violated: shares sum to ${sum}, expected ${totalMinor}.`,
+    );
+  }
+
+  return {
+    itemTotalMinor,
+    extraMinor,
+    totalMinor,
+    shares,
+  };
 }

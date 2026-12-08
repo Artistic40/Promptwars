@@ -81,6 +81,8 @@ export async function PATCH(
       paid_by: parsed.data.paid_by,
       split_type: parsed.data.split_type,
       is_fixed: parsed.data.is_fixed,
+      items: prepared.data.items ?? null,
+      extra_minor: prepared.data.extra_minor ?? null,
       updated_at: new Date().toISOString(),
       version: parsed.data.version + 1,
     })

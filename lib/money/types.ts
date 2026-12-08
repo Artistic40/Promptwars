@@ -59,3 +59,16 @@ export interface DayTrendPoint {
   date: string; // YYYY-MM-DD
   totalMinor: number;
 }
+
+export interface ItemisedItem {
+  name: string;
+  amountMinor: number;
+  memberIds: readonly string[];
+}
+
+export interface ItemisedSplitResult {
+  itemTotalMinor: number;
+  extraMinor: number;
+  totalMinor: number;
+  shares: Record<string, number>;
+}

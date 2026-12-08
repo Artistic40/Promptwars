@@ -12,6 +12,7 @@ import {
   perPersonPaid,
   simplifyDebts,
   splitEqual,
+  splitItemised,
   totalTripCost,
   validateExact,
   type MoneyExpense,
@@ -537,6 +538,123 @@ describe('SPEC ADDENDUM hardening tests', () => {
       }
       for (const val of Object.values(postNet)) {
         expect(val).toBe(0);
+      }
+    }
+  });
+});
+
+describe('splitItemised (Part 1: itemised split)', () => {
+  it('splits Thali 400 (all 4) + Beer 600 (Aman, Karan) with +100 service charge and -100 discount', () => {
+    const items = [
+      { name: 'Thali', amountMinor: 40000, memberIds: ['aman', 'riya', 'karan', 'neha'] },
+      { name: 'Beer', amountMinor: 60000, memberIds: ['aman', 'karan'] },
+    ];
+
+    const withCharge = splitItemised(items, 10000);
+    expect(withCharge.itemTotalMinor).toBe(100000);
+    expect(withCharge.totalMinor).toBe(110000);
+    expect(withCharge.shares).toEqual({
+      aman: 44000,
+      karan: 44000,
+      neha: 11000,
+      riya: 11000,
+    });
+
+    const withDiscount = splitItemised(items, -10000);
+    expect(withDiscount.totalMinor).toBe(90000);
+    expect(withDiscount.shares).toEqual({
+      aman: 36000,
+      karan: 36000,
+      neha: 9000,
+      riya: 9000,
+    });
+  });
+
+  it('handles indivisible item amounts and largest-remainder tie-breaks deterministically', () => {
+    const res = splitItemised(
+      [
+        { name: 'Starter', amountMinor: 100, memberIds: ['b', 'a', 'c'] },
+        { name: 'Tea', amountMinor: 50, memberIds: ['a', 'b'] },
+      ],
+      11,
+    );
+    const sum = Object.values(res.shares).reduce((acc, v) => acc + v, 0);
+    expect(res.totalMinor).toBe(161);
+    expect(sum).toBe(161);
+    // Person on only one item still receives proportional extra
+    const oneItemPerson = splitItemised(
+      [
+        { name: 'Shared pizza', amountMinor: 600, memberIds: ['aman', 'riya'] },
+        { name: 'Solo coffee', amountMinor: 200, memberIds: ['neha'] },
+      ],
+      80,
+    );
+    expect(oneItemPerson.shares).toEqual({
+      aman: 330,
+      neha: 220,
+      riya: 330,
+    });
+  });
+
+  it('rejects invalid items, >30 items, long names, duplicates, and >100% extra', () => {
+    expect(() => splitItemised([], 0)).toThrow();
+    expect(() =>
+      splitItemised(
+        Array.from({ length: 31 }, (_, i) => ({
+          name: `Item ${i}`,
+          amountMinor: 100,
+          memberIds: ['a'],
+        })),
+        0,
+      ),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'x'.repeat(61), amountMinor: 100, memberIds: ['a'] }], 0),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'Juice', amountMinor: 0, memberIds: ['a'] }], 0),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'Juice', amountMinor: 100, memberIds: [] }], 0),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'Juice', amountMinor: 100, memberIds: ['a', 'a'] }], 0),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'Juice', amountMinor: 500, memberIds: ['a'] }], 501),
+    ).toThrow();
+    expect(() =>
+      splitItemised([{ name: 'Juice', amountMinor: 500, memberIds: ['a'] }], -500),
+    ).toThrow();
+  });
+
+  it('extended seeded random test (200 rounds): itemised shares sum to total and settle cleanly', () => {
+    let seed = 0x9e3779b9;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed;
+    };
+    const pool = ['m1', 'm2', 'm3', 'm4', 'm5'];
+
+    for (let round = 0; round < 200; round++) {
+      const itemCount = 1 + (nextRand() % 8);
+      const items = [];
+      let itemTotal = 0;
+      for (let i = 0; i < itemCount; i++) {
+        const amt = 100 + (nextRand() % 50000);
+        const k = 1 + (nextRand() % pool.length);
+        const shuffled = [...pool].sort((a, b) => ((nextRand() ^ a.charCodeAt(1)) - (nextRand() ^ b.charCodeAt(1))));
+        items.push({ name: `Item ${i + 1}`, amountMinor: amt, memberIds: shuffled.slice(0, k) });
+        itemTotal += amt;
+      }
+      const maxExtra = Math.floor(itemTotal / 2);
+      const rawExtra = maxExtra > 0 ? (nextRand() % (maxExtra * 2)) - maxExtra : 0;
+      const res = splitItemised(items, rawExtra);
+      expect(res.totalMinor).toBe(itemTotal + rawExtra);
+      const sum = Object.values(res.shares).reduce((a, b) => a + b, 0);
+      expect(sum).toBe(res.totalMinor);
+      for (const s of Object.values(res.shares)) {
+        expect(s).toBeGreaterThanOrEqual(0);
       }
     }
   });

@@ -81,6 +81,8 @@ export async function POST(
       paid_by: parsed.data.paid_by,
       split_type: parsed.data.split_type,
       is_fixed: parsed.data.is_fixed,
+      items: prepared.data.items ?? null,
+      extra_minor: prepared.data.extra_minor ?? null,
       created_by: auth.ctx.member.id,
       ...(requestId ? { request_id: requestId } : {}),
     })

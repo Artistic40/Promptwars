@@ -286,6 +286,54 @@ export function ExpensesTab({
               />
             </div>
 
+            {detailExpense.split_type === 'itemised' &&
+              detailExpense.items &&
+              detailExpense.items.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[14px] font-medium text-[var(--muted)]">
+                    Items ({detailExpense.items.length})
+                  </p>
+                  <div className="divide-y divide-[var(--border)] rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)]">
+                    {detailExpense.items.map((item, idx) => (
+                      <div
+                        key={`${item.name}-${idx}`}
+                        className="px-3.5 py-2.5 flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-medium text-[var(--ink)] truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-[13px] text-[var(--muted)] truncate">
+                            {item.member_ids
+                              .map((id) => memberById.get(id)?.name ?? 'Member')
+                              .join(', ')}
+                          </p>
+                        </div>
+                        <AmountText
+                          amountMinor={Number(item.amount_minor)}
+                          currency={trip.currency}
+                          className="text-[15px]"
+                        />
+                      </div>
+                    ))}
+                    {typeof detailExpense.extra_minor === 'number' &&
+                      detailExpense.extra_minor !== 0 && (
+                        <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[14px]">
+                          <span className="text-[var(--muted)]">
+                            {detailExpense.extra_minor > 0 ? 'Tax / service / tip' : 'Discount'}
+                          </span>
+                          <AmountText
+                            amountMinor={Number(detailExpense.extra_minor)}
+                            currency={trip.currency}
+                            signed
+                            className="text-[14px]"
+                          />
+                        </div>
+                      )}
+                  </div>
+                </div>
+              )}
+
             <div className="space-y-2">
               <p className="text-[14px] font-medium text-[var(--muted)]">
                 Split shares ({detailExpense.split_type})

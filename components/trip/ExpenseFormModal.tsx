@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Avatar,
   Badge,
   BottomSheet,
   Button,
@@ -15,6 +16,7 @@ import {
   isMemberEligible,
   parseAmount,
   splitEqual,
+  splitItemised,
   type ExpenseCategory,
 } from '@/lib/money';
 import { ApiError, apiFetch } from '@/lib/client/api';
@@ -27,6 +29,12 @@ import {
 import { formatCurrency, formatDateShort } from '@/lib/client/format';
 import { todayLocal } from '@/lib/time';
 import type { ExpenseRow, MemberRow, TripRow } from '@/lib/api/types';
+
+interface ItemDraft {
+  name: string;
+  amountStr: string;
+  memberIds: string[];
+}
 
 function clampDate(date: string, min: string, max: string): string {
   if (date < min) return min;
@@ -65,11 +73,13 @@ export function ExpenseFormModal({
   const [manualCategory, setManualCategory] = useState(false);
   const [expenseDate, setExpenseDate] = useState(trip.start_date);
   const [paidBy, setPaidBy] = useState(currentMember.id);
-  const [splitType, setSplitType] = useState<'equal' | 'exact'>('equal');
+  const [splitType, setSplitType] = useState<'equal' | 'exact' | 'itemised'>('equal');
   const [isFixed, setIsFixed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [overrideIds, setOverrideIds] = useState<string[]>([]);
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<ItemDraft[]>([]);
+  const [extraStr, setExtraStr] = useState('');
   const [requestId, setRequestId] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
@@ -91,7 +101,13 @@ export function ExpenseFormModal({
       setManualCategory(true);
       setExpenseDate(editingExpense.expense_date);
       setPaidBy(editingExpense.paid_by);
-      setSplitType(editingExpense.split_type);
+      setSplitType(
+        editingExpense.split_type === 'itemised'
+          ? 'itemised'
+          : editingExpense.split_type === 'exact'
+            ? 'exact'
+            : 'equal',
+      );
       setIsFixed(editingExpense.is_fixed);
 
       const shares = editingExpense.expense_shares ?? [];
@@ -103,6 +119,33 @@ export function ExpenseFormModal({
         exactMap[s.member_id] = formatMinor(Number(s.share_minor), trip.currency);
       }
       setExactInputs(exactMap);
+
+      if (editingExpense.split_type === 'itemised' && editingExpense.items?.length) {
+        setItems(
+          editingExpense.items.map((it) => ({
+            name: it.name,
+            amountStr: formatMinor(Number(it.amount_minor), trip.currency),
+            memberIds: [...it.member_ids],
+          })),
+        );
+        const ex = Number(editingExpense.extra_minor ?? 0);
+        setExtraStr(
+          ex === 0
+            ? ''
+            : ex < 0
+              ? `-${formatMinor(-ex, trip.currency)}`
+              : formatMinor(ex, trip.currency),
+        );
+      } else {
+        setItems([
+          {
+            name: '',
+            amountStr: '',
+            memberIds: shares.map((s) => s.member_id),
+          },
+        ]);
+        setExtraStr('');
+      }
     } else {
       const defaultDate = clampDate(todayLocal(), trip.start_date, trip.end_date);
       setTitle('');
@@ -119,6 +162,8 @@ export function ExpenseFormModal({
         .filter((m) => isMemberEligible(m, defaultDate))
         .map((m) => m.id);
       setSelectedIds(eligible);
+      setItems([{ name: '', amountStr: '', memberIds: eligible }]);
+      setExtraStr('');
     }
   }, [open, editingExpense, currentMember.id, members, trip.currency, trip.start_date, trip.end_date]);
 
@@ -229,17 +274,63 @@ export function ExpenseFormModal({
     }
   }
 
+  const itemisedPreview = useMemo(() => {
+    if (splitType !== 'itemised') return null;
+    try {
+      const parsedItems = items.map((it, idx) => ({
+        name: it.name.trim() || `Item ${idx + 1}`,
+        amountMinor: parseAmount(sanitizeAmountInput(it.amountStr), trip.currency),
+        memberIds: it.memberIds,
+      }));
+      const rawExtra = extraStr.trim();
+      let extraMinor = 0;
+      if (rawExtra !== '' && rawExtra !== '0' && rawExtra !== '0.0' && rawExtra !== '0.00' && rawExtra !== '-') {
+        const neg = rawExtra.startsWith('-');
+        const cleaned = sanitizeAmountInput(neg ? rawExtra.slice(1) : rawExtra);
+        if (cleaned !== '' && cleaned !== '0' && cleaned !== '0.0' && cleaned !== '0.00') {
+          const absVal = parseAmount(cleaned, trip.currency);
+          extraMinor = neg ? -absVal : absVal;
+        }
+      }
+      return { ok: true as const, result: splitItemised(parsedItems, extraMinor) };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : 'Enter item amounts and members.',
+      };
+    }
+  }, [splitType, items, extraStr, trip.currency]);
+
   async function submitExpense(ignoreDuplicate: boolean) {
     setError(null);
 
-    if (parsedTotalMinor === null) {
-      setError('Enter a valid positive amount.');
-      return;
+    if (splitType === 'itemised') {
+      if (!itemisedPreview || !itemisedPreview.ok) {
+        setError(itemisedPreview?.error ?? 'Check your items and extra amount.');
+        return;
+      }
+      const missingName = items.some((it) => it.name.trim().length === 0);
+      if (missingName) {
+        setError('Give every item a name.');
+        return;
+      }
+    } else {
+      if (parsedTotalMinor === null) {
+        setError('Enter a valid positive amount.');
+        return;
+      }
+      if (selectedIds.length === 0) {
+        setError('Select at least one participant.');
+        return;
+      }
     }
-    if (selectedIds.length === 0) {
-      setError('Select at least one participant.');
-      return;
-    }
+
+    const effectiveTotalMinor =
+      splitType === 'itemised'
+        ? itemisedPreview!.ok
+          ? itemisedPreview!.result.totalMinor
+          : 0
+        : parsedTotalMinor!;
 
     if (
       !ignoreDuplicate &&
@@ -247,7 +338,7 @@ export function ExpenseFormModal({
       isDuplicateExpense(
         {
           title,
-          amountMinor: parsedTotalMinor,
+          amountMinor: effectiveTotalMinor,
           expenseDate,
           paidBy,
         },
@@ -259,7 +350,12 @@ export function ExpenseFormModal({
       return;
     }
 
-    const hasOverride = selectedIds.some((id) => {
+    const involvedIds =
+      splitType === 'itemised'
+        ? Array.from(new Set(items.flatMap((it) => it.memberIds)))
+        : selectedIds;
+
+    const hasOverride = involvedIds.some((id) => {
       const m = members.find((mem) => mem.id === id);
       return m ? !isMemberEligible(m, expenseDate) : false;
     });
@@ -282,9 +378,17 @@ export function ExpenseFormModal({
 
     setSaving(true);
     try {
+      const cleanedExtra = extraStr.trim();
+      const extraPayload =
+        cleanedExtra === '' || cleanedExtra === '-'
+          ? '0'
+          : cleanedExtra.startsWith('-')
+            ? `-${sanitizeAmountInput(cleanedExtra.slice(1)) || '0'}`
+            : sanitizeAmountInput(cleanedExtra) || '0';
+
       const body = {
         title,
-        amount: sanitizedAmountStr,
+        amount: splitType === 'itemised' ? undefined : sanitizedAmountStr,
         category,
         expense_date: expenseDate,
         paid_by: paidBy,
@@ -292,6 +396,15 @@ export function ExpenseFormModal({
         is_fixed: isFixed,
         participant_ids: splitType === 'equal' ? selectedIds : undefined,
         shares: splitType === 'exact' ? sharesPayload : undefined,
+        items:
+          splitType === 'itemised'
+            ? items.map((it) => ({
+                name: it.name.trim(),
+                amount: sanitizeAmountInput(it.amountStr),
+                member_ids: it.memberIds,
+              }))
+            : undefined,
+        extra: splitType === 'itemised' ? extraPayload : undefined,
         override: hasOverride,
         ...(editingExpense
           ? { version: editingExpense.version }
@@ -353,21 +466,23 @@ export function ExpenseFormModal({
           required
         />
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <Input
-            id="exp-amount"
-            label={`Amount (${trip.currency})`}
-            placeholder="2400.50"
-            inputMode="decimal"
-            className="tabular-amount text-right"
-            value={amountStr}
-            hint={groupedAmountPreview ? `= ${groupedAmountPreview} ${trip.currency}` : undefined}
-            onChange={(e) => {
-              setAmountStr(e.target.value);
-              setDuplicateWarning(false);
-            }}
-            required
-          />
+        <div className={splitType === 'itemised' ? 'grid grid-cols-1' : 'grid grid-cols-2 gap-2.5'}>
+          {splitType !== 'itemised' && (
+            <Input
+              id="exp-amount"
+              label={`Amount (${trip.currency})`}
+              placeholder="2400.50"
+              inputMode="decimal"
+              className="tabular-amount text-right"
+              value={amountStr}
+              hint={groupedAmountPreview ? `= ${groupedAmountPreview} ${trip.currency}` : undefined}
+              onChange={(e) => {
+                setAmountStr(e.target.value);
+                setDuplicateWarning(false);
+              }}
+              required
+            />
+          )}
           <Input
             id="exp-date"
             type="date"
@@ -430,24 +545,209 @@ export function ExpenseFormModal({
           <span className="block text-[14px] font-medium text-[var(--muted)]">
             Split type
           </span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--elevated)] p-1">
-            {(['equal', 'exact'] as const).map((mode) => (
+          <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--elevated)] p-1">
+            {(
+              [
+                { id: 'equal', label: 'Equal' },
+                { id: 'exact', label: 'Exact' },
+                { id: 'itemised', label: 'By items' },
+              ] as const
+            ).map((mode) => (
               <button
-                key={mode}
+                key={mode.id}
                 type="button"
-                onClick={() => setSplitType(mode)}
-                className={`min-h-[44px] rounded-[var(--radius-pill)] text-[14px] font-medium capitalize cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
-                  splitType === mode
+                onClick={() => setSplitType(mode.id)}
+                className={`min-h-[44px] rounded-[var(--radius-pill)] text-[14px] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
+                  splitType === mode.id
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                {mode}
+                {mode.label}
               </button>
             ))}
           </div>
         </div>
 
+        {splitType === 'itemised' ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[14px] font-medium text-[var(--muted)]">
+                Items ({items.length}/30)
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={items.length >= 30}
+                onClick={() => {
+                  const eligible = members
+                    .filter((m) => isMemberEligible(m, expenseDate))
+                    .map((m) => m.id);
+                  setItems((prev) => [
+                    ...prev,
+                    { name: '', amountStr: '', memberIds: eligible },
+                  ]);
+                }}
+              >
+                Add item
+              </Button>
+            </div>
+
+            <div className="space-y-2.5">
+              {items.map((item, idx) => {
+                const eligibleIds = members
+                  .filter((m) => isMemberEligible(m, expenseDate))
+                  .map((m) => m.id);
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)] p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder={`Item ${idx + 1} (e.g. Thali)`}
+                        maxLength={60}
+                        aria-label={`Item ${idx + 1} name`}
+                        value={item.name}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setItems((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, name: val } : it)),
+                          );
+                        }}
+                        className="min-w-0 flex-1 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3 py-2 text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)]"
+                      />
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0"
+                        aria-label={`Item ${idx + 1} amount`}
+                        value={item.amountStr}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setItems((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, amountStr: val } : it)),
+                          );
+                        }}
+                        className="w-24 shrink-0 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border-strong)] bg-[var(--elevated)] px-2.5 py-2 text-right tabular-amount text-[15px] font-bold text-[var(--ink)]"
+                      />
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove item ${idx + 1}`}
+                          onClick={() =>
+                            setItems((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="min-h-[44px] min-w-[36px] flex items-center justify-center rounded-[var(--radius-pill)] text-[var(--muted)] hover:text-[var(--negative)] cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {members.map((m) => {
+                        const eligible = isMemberEligible(m, expenseDate);
+                        const selected = item.memberIds.includes(m.id);
+                        const disabled = !eligible && !isAdmin;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            disabled={disabled}
+                            aria-pressed={selected}
+                            aria-label={`${m.name} for item ${idx + 1}`}
+                            onClick={() => {
+                              setItems((prev) =>
+                                prev.map((it, i) => {
+                                  if (i !== idx) return it;
+                                  const next = it.memberIds.includes(m.id)
+                                    ? it.memberIds.filter((x) => x !== m.id)
+                                    : [...it.memberIds, m.id];
+                                  return { ...it, memberIds: next };
+                                }),
+                              );
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-[var(--radius-pill)] border px-2 py-1 text-[13px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              selected
+                                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
+                                : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)]'
+                            }`}
+                          >
+                            <Avatar name={m.name} seed={m.id} size="xs" />
+                            <span>{m.name}</span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setItems((prev) =>
+                            prev.map((it, i) =>
+                              i === idx
+                                ? {
+                                    ...it,
+                                    memberIds:
+                                      eligibleIds.length > 0
+                                        ? eligibleIds
+                                        : members.map((m) => m.id),
+                                  }
+                                : it,
+                            ),
+                          )
+                        }
+                        className="min-h-[36px] rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[13px] font-medium text-[var(--ink)] cursor-pointer hover:bg-[var(--elevated)]"
+                      >
+                        Everyone
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <Input
+              id="exp-extra"
+              label="Tax, service or tip (use minus for a discount)"
+              placeholder="0 or -100"
+              value={extraStr}
+              onChange={(e) => setExtraStr(e.target.value)}
+            />
+
+            {itemisedPreview && itemisedPreview.ok ? (
+              <div className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
+                <p className="tabular-amount text-[14px] font-bold text-[var(--ink)]">
+                  Items {formatCurrency(itemisedPreview.result.itemTotalMinor, trip.currency)}, extra{' '}
+                  {formatCurrency(itemisedPreview.result.extraMinor, trip.currency)}, total{' '}
+                  {formatCurrency(itemisedPreview.result.totalMinor, trip.currency)}
+                </p>
+                <div className="divide-y divide-[var(--border)]">
+                  {Object.entries(itemisedPreview.result.shares).map(([mId, share]) => {
+                    const m = members.find((mem) => mem.id === mId);
+                    return (
+                      <div
+                        key={mId}
+                        className="py-1.5 flex items-center justify-between text-[14px]"
+                      >
+                        <span className="text-[var(--ink)]">{m?.name ?? 'Member'}</span>
+                        <span className="tabular-amount font-bold text-[var(--ink)]">
+                          {formatCurrency(share, trip.currency)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              itemisedPreview && (
+                <p className="text-[13px] text-[var(--muted)]">{itemisedPreview.error}</p>
+              )
+            )}
+          </div>
+        ) : (
+        <>
         {/* Participants */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
@@ -547,6 +847,8 @@ export function ExpenseFormModal({
             <p className="text-[13px] text-[var(--muted)]">{roundingNote}</p>
           )}
         </div>
+        </>
+        )}
 
         {duplicateWarning && (
           <div className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">

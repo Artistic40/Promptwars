@@ -3,7 +3,14 @@ import type { ExpenseCategory } from '@/lib/money';
 export type TripStatus = 'open' | 'closed';
 export type MemberRole = 'admin' | 'member';
 export type TravelMode = 'car' | 'bus' | 'train' | 'flight' | 'bike' | 'walk';
-export type SplitType = 'equal' | 'exact';
+export type SplitType = 'equal' | 'exact' | 'itemised' | 'shares' | 'nights';
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'other';
+
+export interface ExpenseItemStored {
+  name: string;
+  amount_minor: number;
+  member_ids: string[];
+}
 
 export interface TripRow {
   id: string;
@@ -61,6 +68,11 @@ export interface ExpenseRow {
   paid_by: string;
   split_type: SplitType;
   is_fixed: boolean;
+  items?: ExpenseItemStored[] | null;
+  extra_minor?: number | null;
+  payment_method?: PaymentMethod | null;
+  stay_from?: string | null;
+  stay_to?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;

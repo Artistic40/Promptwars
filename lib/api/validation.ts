@@ -130,6 +130,13 @@ export const reorderStopSchema = z.object({
   newPosition: z.number().int().min(0),
 });
 
+export const itemisedItemInputSchema = z.object({
+  name: z.string().trim().min(1, 'Item name is required').max(60, 'Item name max 60 chars'),
+  amount: z.string().min(1).optional(),
+  amount_minor: z.number().int().positive().optional(),
+  member_ids: z.array(z.string().uuid()).min(1, 'Select at least one member per item'),
+});
+
 export const expenseInputSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(160),
   amount: z.string().min(1).optional(),
@@ -137,10 +144,13 @@ export const expenseInputSchema = z.object({
   category: expenseCategorySchema,
   expense_date: isoDateSchema,
   paid_by: z.string().uuid('paid_by must be a valid member UUID'),
-  split_type: z.enum(['equal', 'exact']),
+  split_type: z.enum(['equal', 'exact', 'itemised']),
   is_fixed: z.boolean().optional().default(false),
   participant_ids: z.array(z.string().uuid()).optional(),
   shares: z.record(z.string().uuid(), z.number().int().min(0)).optional(),
+  items: z.array(itemisedItemInputSchema).min(1).max(30).optional(),
+  extra: z.string().optional(),
+  extra_minor: z.number().int().optional(),
   override: z.boolean().optional().default(false),
   requestId: z.string().trim().min(1).max(128).optional(),
 });
