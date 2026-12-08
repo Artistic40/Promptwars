@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "verify": "npm test && npm run build && npx tsx audit/math-audit.ts && npx tsx audit/contrast.ts"
+    "verify": "npm test && npm run build && npx tsx audit/math-audit.ts && npx tsx audit/contrast.ts",
+    "local-test": "npx tsx audit/local/run-all.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -33,6 +34,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "pg": "^8.23.1",
+    "playwright": "^1.65.2",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",
