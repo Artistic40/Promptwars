@@ -1,0 +1,23 @@
+# Architecture & Implementation Decisions
+
+## Goal 1: Scaffold and Pure Money Logic
+
+1. **Date granularity for member eligibility (`getEligibleMembers`)**
+   - `joined_on` and `left_on` and `expense_date` are compared at `YYYY-MM-DD` string granularity (lexicographical ISO date comparison), matching `SPEC.md`: `joined_on <= expenseDate && (left_on === null || expenseDate <= left_on)`.
+   - All dates are validated/assumed to be `YYYY-MM-DD` ISO calendar dates without timezones.
+
+2. **Integer minor units only**
+   - All money values (`amountMinor`, `shareMinor`, `paidMinor`, `consumedMinor`, `netMinor`) are JavaScript safe integers representing the smallest currency unit (e.g., paise for INR, cents for USD).
+   - `parseAmount` parses strings purely via regex and integer arithmetic (`whole * 100 + fraction`) without floating-point multiplication.
+   - All functions validate integer inputs where appropriate (using `Number.isSafeInteger`).
+
+3. **Deterministic tie-breaking in `splitEqual` and `simplifyDebts`**
+   - `splitEqual`: sorts `participantIds` in ascending lexicographical order (`a.localeCompare(b)` or standard `<` / `>` code-unit order; we use standard JS `a < b ? -1 : a > b ? 1 : 0` for complete locale independence). The first `remainder` participants receive `base + 1`, the rest receive `base`.
+   - `simplifyDebts`: at each iteration, picks the debtor with the largest debt (tie-breaking by smallest `memberId` lexicographically) and the creditor with the largest credit (tie-breaking by smallest `memberId` lexicographically).
+
+4. **Test runner**
+   - `npm test` runs `vitest run` (single non-watch run) so CI/verification commands exit cleanly.
+   - Installed `vitest` with `--legacy-peer-deps` due to an optional peer dependency range mismatch on `@types/node` while running Node v26.
+
+5. **Folder structure**
+   - Placeholder `.gitkeep` files added in `app/api/`, `components/ui/`, and `supabase/` for Goal 1 scaffolding before database and UI goals.
