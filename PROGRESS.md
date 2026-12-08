@@ -662,3 +662,9 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - Full suite: `8 passed (8)`, `48 passed (48)`.
 - Playwright (`verify-journey.ts` on `next start -p 3000`, changing Riya `"Boarded at"` to `Jaipur`):
   - `{"peopleHasJourney":true,"summaryCardHasJourney":true,"hasJourneySection":true}` (Riya row updated to `Jaipur → Udaipur`, Summary Journey card & clipboard text updated to `- Riya: Jaipur → Udaipur`).
+
+## Follow-up Step 5: GATE & PUSH
+- `npx eslint` on all touched files (`OverflowMenu.tsx`, `types.ts`, `validation.ts`, `journey.ts`, `members/[id]/route.ts`, `join/route.ts`, `member-journey.test.ts`, `lib/client/journey.ts`, `journey-summary.test.ts`, `PeopleTab.tsx`, `app/join/page.tsx`): exit code 0.
+- `npx tsc --noEmit`: exit code 0.
+- `npm test`: `8 passed (8)`, `48 passed (48)` (Fixture A `Aman +4900, Riya -1700, Karan -2900, Neha -300` passing).
+- `npm run build`: exit code 0.
