@@ -5,6 +5,7 @@ import {
   parseJsonBody,
   requireAdmin,
   requireMember,
+  requireOpenTrip,
 } from '@/lib/api/auth';
 import { patchTripSchema } from '@/lib/api/validation';
 import type { ExpenseRow, MemberRow, StopRow, TripRow } from '@/lib/api/types';
@@ -69,6 +70,11 @@ export async function PATCH(
   const adminError = requireAdmin(auth.ctx.member);
   if (adminError) {
     return adminError;
+  }
+
+  const openError = requireOpenTrip(auth.ctx.trip);
+  if (openError) {
+    return openError;
   }
 
   const parsed = await parseJsonBody(req, patchTripSchema);

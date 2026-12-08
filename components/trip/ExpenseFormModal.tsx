@@ -11,6 +11,7 @@ import {
 } from '@/components/ui';
 import {
   EXPENSE_CATEGORIES,
+  formatMinor,
   isMemberEligible,
   parseAmount,
   splitEqual,
@@ -75,7 +76,7 @@ export function ExpenseFormModal({
     );
     if (editingExpense) {
       setTitle(editingExpense.title);
-      setAmountStr((Number(editingExpense.amount_minor) / 100).toString());
+      setAmountStr(formatMinor(Number(editingExpense.amount_minor), trip.currency));
       setCategory(editingExpense.category);
       setExpenseDate(editingExpense.expense_date);
       setPaidBy(editingExpense.paid_by);
@@ -88,7 +89,7 @@ export function ExpenseFormModal({
 
       const exactMap: Record<string, string> = {};
       for (const s of shares) {
-        exactMap[s.member_id] = (Number(s.share_minor) / 100).toString();
+        exactMap[s.member_id] = formatMinor(Number(s.share_minor), trip.currency);
       }
       setExactInputs(exactMap);
     } else {

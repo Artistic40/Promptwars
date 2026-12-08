@@ -24,6 +24,7 @@ import {
   SettlementRow,
   Skeleton,
 } from '@/components/ui';
+import { getCurrencyDecimals } from '@/lib/money';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import {
   formatCurrency,
@@ -92,22 +93,24 @@ export function SummaryTab({
       }));
   }, [summary]);
 
+  const chartScale = 10 ** getCurrencyDecimals(trip.currency);
+
   const dayTrendData = useMemo(() => {
     if (!summary) return [];
     return summary.dayWiseTrend.map((d) => ({
       date: formatDateShort(d.date),
-      amount: d.totalMinor / 100,
+      amount: d.totalMinor / chartScale,
     }));
-  }, [summary]);
+  }, [summary, chartScale]);
 
   const paidVsShareData = useMemo(() => {
     if (!summary) return [];
     return members.map((m) => ({
       name: m.name,
-      Paid: (summary.perPersonPaidMinor[m.id] ?? 0) / 100,
-      Share: (summary.perPersonConsumedMinor[m.id] ?? 0) / 100,
+      Paid: (summary.perPersonPaidMinor[m.id] ?? 0) / chartScale,
+      Share: (summary.perPersonConsumedMinor[m.id] ?? 0) / chartScale,
     }));
-  }, [summary, members]);
+  }, [summary, members, chartScale]);
 
   async function handleCloseTrip() {
     setStatusLoading(true);

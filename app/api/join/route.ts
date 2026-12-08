@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
-import { jsonError, parseJsonBody, todayIsoDate } from '@/lib/api/auth';
+import { jsonError, parseJsonBody, requireOpenTrip, todayIsoDate } from '@/lib/api/auth';
 import { joinTripSchema } from '@/lib/api/validation';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
@@ -24,6 +24,11 @@ export async function POST(req: NextRequest) {
   }
   if (!trip) {
     return jsonError('Invalid join code. Trip not found.', 404);
+  }
+
+  const openError = requireOpenTrip(trip);
+  if (openError) {
+    return openError;
   }
 
   const { data: existingMembers, error: existingErr } = await supabase

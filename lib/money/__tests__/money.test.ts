@@ -54,10 +54,14 @@ describe('parseAmount', () => {
     expect(() => parseAmount('100.5', 'JPY')).toThrow();
   });
 
-  it('formats minor units back to decimal string without floats', () => {
+  it('formats minor units back to decimal string without floats and round-trips INR & JPY', () => {
     expect(formatMinor(240050)).toBe('2400.50');
     expect(formatMinor(0)).toBe('0.00');
     expect(formatMinor(-170000)).toBe('-1700.00');
+    expect(parseAmount(formatMinor(240050, 'INR'), 'INR')).toBe(240050);
+    expect(parseAmount(formatMinor(1, 'INR'), 'INR')).toBe(1);
+    expect(formatMinor(1500, 'JPY')).toBe('1500');
+    expect(parseAmount(formatMinor(1500, 'JPY'), 'JPY')).toBe(1500);
   });
 });
 
