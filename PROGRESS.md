@@ -560,3 +560,11 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   Migration 20261208182500_create_expense_rpc.sql applied successfully.
   pg_proc: [{"proname":"create_expense_with_shares"},{"proname":"update_expense_with_shares"}]
   ```
+
+### Step 3 (`B3`): Clamp `joined_on` in `POST /api/join`
+- Updated `app/api/join/route.ts` to use `clampIsoDate(todayIsoDate(), trip.start_date, trip.end_date)`.
+- `npm test` (`lib/time/__tests__/time.test.ts`):
+  ```text
+  ✓ lib/time/__tests__/time.test.ts > time helpers > clampIsoDate clamps join date for past, future, and in-window trips
+  (37 passed / 37 total)
+  ```

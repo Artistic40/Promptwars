@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { jsonError, parseJsonBody, requireOpenTrip, todayIsoDate } from '@/lib/api/auth';
+import { clampIsoDate } from '@/lib/time';
 import { joinTripSchema } from '@/lib/api/validation';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
       trip_id: trip.id,
       name,
       role: 'member',
-      joined_on: todayIsoDate(),
+      joined_on: clampIsoDate(todayIsoDate(), trip.start_date, trip.end_date),
     })
     .select('*')
     .single<MemberRow>();

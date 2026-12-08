@@ -57,3 +57,12 @@ export function diffDays(startDate: string, endDate: string): number {
   const endUtc = Date.UTC(ey, em - 1, ed);
   return Math.round((endUtc - startUtc) / 86_400_000);
 }
+
+/**
+ * Clamps a YYYY-MM-DD date string to [startDate, endDate] inclusive.
+ */
+export function clampIsoDate(date: string, startDate: string, endDate: string): string {
+  if (date < startDate) return startDate;
+  if (date > endDate) return endDate;
+  return date;
+}
