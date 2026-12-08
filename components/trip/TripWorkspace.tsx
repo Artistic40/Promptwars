@@ -296,7 +296,10 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             members={members}
             summary={summaryData}
             summaryError={summaryError}
+            memberId={memberId}
+            onRefresh={refreshAll}
             onRetry={() => mutateSummary()}
+            showToast={showToast}
           />
         )}
 

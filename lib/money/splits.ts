@@ -241,3 +241,68 @@ export function splitItemised(
     shares,
   };
 }
+
+/**
+ * Splits totalMinor proportionally across members according to positive integer weights
+ * using BigInt largest-remainder (ties broken by smallest member id).
+ */
+export function splitByShares(
+  totalMinor: number,
+  weightsMap: Record<string, number>,
+): Record<string, number> {
+  if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) {
+    throw new Error(`totalMinor must be a positive integer, got ${totalMinor}.`);
+  }
+
+  const ids = Object.keys(weightsMap).sort(compareIds);
+  if (ids.length === 0) {
+    throw new Error('At least one participant weight is required for splitByShares.');
+  }
+
+  let totalWeight = 0;
+  for (const id of ids) {
+    const w = weightsMap[id];
+    if (!Number.isSafeInteger(w) || w <= 0) {
+      throw new Error(`Weight for "${id}" must be a positive integer, got ${w}.`);
+    }
+    totalWeight += w;
+  }
+
+  const totalBig = BigInt(totalMinor);
+  const weightSumBig = BigInt(totalWeight);
+  const shares: Record<string, number> = {};
+  const entries: Array<{ id: string; rem: bigint }> = [];
+  let floorSum = BigInt(0);
+
+  for (const id of ids) {
+    const numerator = totalBig * BigInt(weightsMap[id]);
+    const base = (void Math.floor(0), numerator / weightSumBig);
+    const rem = numerator % weightSumBig;
+    shares[id] = Number(base);
+    floorSum += base;
+    entries.push({ id, rem });
+  }
+
+  const remainingUnits = Number(totalBig - floorSum);
+  entries.sort((a, b) => {
+    if (a.rem > b.rem) return -1;
+    if (a.rem < b.rem) return 1;
+    return compareIds(a.id, b.id);
+  });
+
+  for (let i = 0; i < remainingUnits; i++) {
+    shares[entries[i].id] += 1;
+  }
+
+  let sum = 0;
+  for (const id of ids) {
+    sum += shares[id];
+  }
+  if (sum !== totalMinor) {
+    throw new Error(
+      `splitByShares invariant violated: shares sum to ${sum}, expected ${totalMinor}.`,
+    );
+  }
+
+  return shares;
+}

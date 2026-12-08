@@ -14,7 +14,9 @@ import {
   EXPENSE_CATEGORIES,
   formatMinor,
   isMemberEligible,
+  nightsPerMember,
   parseAmount,
+  splitByShares,
   splitEqual,
   splitItemised,
   type ExpenseCategory,
@@ -73,13 +75,15 @@ export function ExpenseFormModal({
   const [manualCategory, setManualCategory] = useState(false);
   const [expenseDate, setExpenseDate] = useState(trip.start_date);
   const [paidBy, setPaidBy] = useState(currentMember.id);
-  const [splitType, setSplitType] = useState<'equal' | 'exact' | 'itemised'>('equal');
+  const [splitType, setSplitType] = useState<'equal' | 'exact' | 'itemised' | 'nights'>('equal');
   const [isFixed, setIsFixed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [overrideIds, setOverrideIds] = useState<string[]>([]);
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
   const [items, setItems] = useState<ItemDraft[]>([]);
   const [extraStr, setExtraStr] = useState('');
+  const [stayFrom, setStayFrom] = useState(trip.start_date);
+  const [stayTo, setStayTo] = useState(trip.end_date);
   const [requestId, setRequestId] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
@@ -104,10 +108,14 @@ export function ExpenseFormModal({
       setSplitType(
         editingExpense.split_type === 'itemised'
           ? 'itemised'
-          : editingExpense.split_type === 'exact'
-            ? 'exact'
-            : 'equal',
+          : editingExpense.split_type === 'nights'
+            ? 'nights'
+            : editingExpense.split_type === 'exact'
+              ? 'exact'
+              : 'equal',
       );
+      setStayFrom(editingExpense.stay_from ?? trip.start_date);
+      setStayTo(editingExpense.stay_to ?? trip.end_date);
       setIsFixed(editingExpense.is_fixed);
 
       const shares = editingExpense.expense_shares ?? [];
@@ -164,6 +172,8 @@ export function ExpenseFormModal({
       setSelectedIds(eligible);
       setItems([{ name: '', amountStr: '', memberIds: eligible }]);
       setExtraStr('');
+      setStayFrom(trip.start_date);
+      setStayTo(trip.end_date);
     }
   }, [open, editingExpense, currentMember.id, members, trip.currency, trip.start_date, trip.end_date]);
 
@@ -301,6 +311,24 @@ export function ExpenseFormModal({
     }
   }, [splitType, items, extraStr, trip.currency]);
 
+  const nightsPreview = useMemo(() => {
+    if (splitType !== 'nights') return null;
+    try {
+      const weights = nightsPerMember(stayFrom, stayTo, members);
+      const ids = Object.keys(weights);
+      if (ids.length === 0) {
+        return { ok: false as const, error: 'No trip members were present during those dates.' };
+      }
+      const shares = parsedTotalMinor ? splitByShares(parsedTotalMinor, weights) : null;
+      return { ok: true as const, weights, shares };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : 'Check-out must be after check-in.',
+      };
+    }
+  }, [splitType, stayFrom, stayTo, members, parsedTotalMinor]);
+
   async function submitExpense(ignoreDuplicate: boolean) {
     setError(null);
 
@@ -312,6 +340,15 @@ export function ExpenseFormModal({
       const missingName = items.some((it) => it.name.trim().length === 0);
       if (missingName) {
         setError('Give every item a name.');
+        return;
+      }
+    } else if (splitType === 'nights') {
+      if (parsedTotalMinor === null) {
+        setError('Enter a valid positive amount.');
+        return;
+      }
+      if (!nightsPreview || !nightsPreview.ok) {
+        setError(nightsPreview?.error ?? 'Check stay dates.');
         return;
       }
     } else {
@@ -355,10 +392,13 @@ export function ExpenseFormModal({
         ? Array.from(new Set(items.flatMap((it) => it.memberIds)))
         : selectedIds;
 
-    const hasOverride = involvedIds.some((id) => {
-      const m = members.find((mem) => mem.id === id);
-      return m ? !isMemberEligible(m, expenseDate) : false;
-    });
+    const hasOverride =
+      splitType === 'nights'
+        ? false
+        : involvedIds.some((id) => {
+            const m = members.find((mem) => mem.id === id);
+            return m ? !isMemberEligible(m, expenseDate) : false;
+          });
 
     let sharesPayload: Record<string, number> | undefined;
     if (splitType === 'exact') {
@@ -405,6 +445,8 @@ export function ExpenseFormModal({
               }))
             : undefined,
         extra: splitType === 'itemised' ? extraPayload : undefined,
+        stay_from: splitType === 'nights' ? stayFrom : undefined,
+        stay_to: splitType === 'nights' ? stayTo : undefined,
         override: hasOverride,
         ...(editingExpense
           ? { version: editingExpense.version }
@@ -508,6 +550,9 @@ export function ExpenseFormModal({
                 onClick={() => {
                   setCategory(cat);
                   setManualCategory(true);
+                  if (cat !== 'stay' && splitType === 'nights') {
+                    setSplitType('equal');
+                  }
                 }}
                 className="capitalize"
               >
@@ -545,19 +590,26 @@ export function ExpenseFormModal({
           <span className="block text-[14px] font-medium text-[var(--muted)]">
             Split type
           </span>
-          <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--elevated)] p-1">
+          <div
+            className={`grid ${
+              category === 'stay' ? 'grid-cols-4' : 'grid-cols-3'
+            } gap-1 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--elevated)] p-1`}
+          >
             {(
               [
                 { id: 'equal', label: 'Equal' },
                 { id: 'exact', label: 'Exact' },
                 { id: 'itemised', label: 'By items' },
+                ...(category === 'stay'
+                  ? [{ id: 'nights' as const, label: 'By nights' }]
+                  : []),
               ] as const
             ).map((mode) => (
               <button
                 key={mode.id}
                 type="button"
                 onClick={() => setSplitType(mode.id)}
-                className={`min-h-[44px] rounded-[var(--radius-pill)] text-[14px] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
+                className={`min-h-[44px] rounded-[var(--radius-pill)] text-[13px] sm:text-[14px] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   splitType === mode.id
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-bold'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -569,7 +621,67 @@ export function ExpenseFormModal({
           </div>
         </div>
 
-        {splitType === 'itemised' ? (
+        {splitType === 'nights' ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Input
+                id="exp-stay-from"
+                type="date"
+                label="Check-in"
+                value={stayFrom}
+                onChange={(e) => setStayFrom(e.target.value)}
+                required
+              />
+              <Input
+                id="exp-stay-to"
+                type="date"
+                label="Check-out"
+                value={stayTo}
+                min={stayFrom}
+                onChange={(e) => setStayTo(e.target.value)}
+                required
+              />
+            </div>
+
+            {nightsPreview && nightsPreview.ok ? (
+              <div className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
+                <p className="text-[13px] font-medium text-[var(--muted)]">
+                  Nights per person (editing recomputes if member dates change later)
+                </p>
+                <div className="divide-y divide-[var(--border)]">
+                  {members.map((m) => {
+                    const nights = nightsPreview.weights[m.id] ?? 0;
+                    const share = nightsPreview.shares?.[m.id] ?? 0;
+                    return (
+                      <div
+                        key={m.id}
+                        className={`py-1.5 flex items-center justify-between text-[14px] ${
+                          nights === 0 ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <span className="text-[var(--ink)]">
+                          {m.name} ·{' '}
+                          <span className="tabular-amount font-medium">
+                            {nights} {nights === 1 ? 'night' : 'nights'}
+                          </span>
+                        </span>
+                        <span className="tabular-amount font-bold text-[var(--ink)]">
+                          {nights > 0 && nightsPreview.shares
+                            ? formatCurrency(share, trip.currency)
+                            : 'Excluded'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              nightsPreview && (
+                <p className="text-[13px] text-[var(--negative)]">{nightsPreview.error}</p>
+              )
+            )}
+          </div>
+        ) : splitType === 'itemised' ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[14px] font-medium text-[var(--muted)]">

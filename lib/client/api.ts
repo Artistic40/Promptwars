@@ -1,6 +1,7 @@
 import type {
   ExpenseRow,
   MemberRow,
+  PaymentRow,
   StopRow,
   TripRow,
 } from '@/lib/api/types';
@@ -81,6 +82,12 @@ export interface SummaryPayload {
   travelMinutes: number;
   travelHours: number;
   balances: Record<string, MemberBalance>;
+  rolledNets?: Record<string, number>;
+  guestRollups?: Record<
+    string,
+    Array<{ guestId: string; guestName: string; netMinor: number }>
+  >;
+  payments?: PaymentRow[];
   settlements: Settlement[];
   perPersonConsumedMinor: Record<string, number>;
   perPersonPaidMinor: Record<string, number>;

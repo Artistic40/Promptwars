@@ -66,6 +66,45 @@ export function PeopleTab({
   const [displayName, setDisplayName] = useState(currentMember.name);
   const [renameSaving, setRenameSaving] = useState(false);
 
+  const [guestOpen, setGuestOpen] = useState(false);
+  const [guestName, setGuestName] = useState('');
+  const [guestCoveredBy, setGuestCoveredBy] = useState(currentMember.id);
+  const [guestJoinedOn, setGuestJoinedOn] = useState(trip.start_date);
+  const [guestSaving, setGuestSaving] = useState(false);
+
+  const realMembers = members.filter((m) => !m.is_guest);
+  const memberNameById = new Map(members.map((m) => [m.id, m.name]));
+
+  async function handleAddGuest(e: FormEvent) {
+    e.preventDefault();
+    setGuestSaving(true);
+    try {
+      await apiFetch(
+        `/api/trips/${trip.id}/guests`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: guestName.trim(),
+            covered_by: guestCoveredBy,
+            joined_on: guestJoinedOn,
+          }),
+        },
+        memberId,
+      );
+      setGuestOpen(false);
+      setGuestName('');
+      await onRefresh();
+      showToast('success', 'Guest added.');
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not add guest.',
+      );
+    } finally {
+      setGuestSaving(false);
+    }
+  }
+
   function countOutsideWindow(mId: string, nextJoined: string, nextLeft: string | null): number {
     return expenses.filter((exp) => {
       const inExpense =
@@ -268,10 +307,24 @@ export function PeopleTab({
         <h2 className="text-[20px] font-bold text-[var(--ink)]">
           People ({members.length})
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin && !isClosed && (
             <Button variant="secondary" size="sm" onClick={openEditTrip}>
               Edit trip
+            </Button>
+          )}
+          {!isClosed && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setGuestName('');
+                setGuestCoveredBy(currentMember.id);
+                setGuestJoinedOn(trip.start_date);
+                setGuestOpen(true);
+              }}
+            >
+              Add someone without the app
             </Button>
           )}
           <Button size="sm" onClick={() => setInviteOpen(true)}>
@@ -306,8 +359,13 @@ export function PeopleTab({
                       <span className="text-[16px] font-bold text-[var(--ink)] truncate">
                         {member.name}
                       </span>
-                      {member.role === 'admin' && (
+                      {member.role === 'admin' && !member.is_guest && (
                         <Badge variant="accent">Admin</Badge>
+                      )}
+                      {member.is_guest && (
+                        <Badge variant="neutral">
+                          Guest · covered by {memberNameById.get(member.covered_by ?? '') ?? 'member'}
+                        </Badge>
                       )}
                       {member.id === currentMember.id && (
                         <Badge variant="neutral">You</Badge>
@@ -360,7 +418,7 @@ export function PeopleTab({
                                 label: 'Edit dates',
                                 onClick: () => openEditDates(member),
                               },
-                              ...(member.role !== 'admin'
+                              ...(member.role !== 'admin' && !member.is_guest
                                 ? [
                                     {
                                       label: 'Make admin',
@@ -604,6 +662,56 @@ export function PeopleTab({
             </Button>
             <Button type="submit" loading={renameSaving}>
               Save name
+            </Button>
+          </div>
+        </form>
+      </BottomSheet>
+
+      {/* Add guest without the app sheet */}
+      <BottomSheet
+        open={guestOpen}
+        onClose={() => setGuestOpen(false)}
+        title="Add someone without the app"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleAddGuest} className="space-y-4">
+          <Input
+            id="guest-name"
+            label="Guest name"
+            placeholder="Aarav"
+            maxLength={40}
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            required
+          />
+          <Select
+            id="guest-covered-by"
+            label="Covered by"
+            value={guestCoveredBy}
+            onChange={(e) => setGuestCoveredBy(e.target.value)}
+          >
+            {realMembers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </Select>
+          <Input
+            id="guest-joined-on"
+            type="date"
+            label="Joined on"
+            value={guestJoinedOn}
+            min={trip.start_date}
+            max={trip.end_date}
+            onChange={(e) => setGuestJoinedOn(e.target.value)}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setGuestOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={guestSaving}>
+              Add guest
             </Button>
           </div>
         </form>

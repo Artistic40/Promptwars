@@ -2,15 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  applyConfirmedPayments,
   categoryBreakdown,
   computeBalances,
   dayWiseTrend,
   formatMinor,
   getEligibleMembers,
+  nightsPerMember,
   parseAmount,
   perPersonConsumed,
   perPersonPaid,
+  rollupGuests,
   simplifyDebts,
+  splitByShares,
   splitEqual,
   splitItemised,
   totalTripCost,
@@ -657,5 +661,138 @@ describe('splitItemised (Part 1: itemised split)', () => {
         expect(s).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+});
+
+describe('Part 2: nightsPerMember, splitByShares, rollupGuests, and advances', () => {
+  it('nightsPerMember: stay 1 Dec to 6 Dec with Neha joining 4 Dec gives weights 5,5,5,2', () => {
+    const members: MoneyMember[] = [
+      { id: 'aman', joined_on: '2026-12-01', left_on: null },
+      { id: 'riya', joined_on: '2026-12-01', left_on: null },
+      { id: 'karan', joined_on: '2026-12-01', left_on: null },
+      { id: 'neha', joined_on: '2026-12-04', left_on: null },
+    ];
+    const weights = nightsPerMember('2026-12-01', '2026-12-06', members);
+    expect(weights).toEqual({ aman: 5, riya: 5, karan: 5, neha: 2 });
+
+    const shares = splitByShares(17000, weights);
+    expect(shares).toEqual({ aman: 5000, riya: 5000, karan: 5000, neha: 2000 });
+  });
+
+  it('nightsPerMember: handles mid-stay leaver, zero-night exclusion, invalid ranges, and 60-night max', () => {
+    const members: MoneyMember[] = [
+      { id: 'a', joined_on: '2026-12-01', left_on: '2026-12-03' }, // nights 1,2 = 2 nights
+      { id: 'b', joined_on: '2026-12-06', left_on: null }, // 0 nights in [12-01, 12-06)
+    ];
+    expect(nightsPerMember('2026-12-01', '2026-12-06', members)).toEqual({ a: 2 });
+    expect(() => nightsPerMember('2026-12-06', '2026-12-06', members)).toThrow();
+    expect(() => nightsPerMember('2026-12-06', '2026-12-05', members)).toThrow();
+    expect(() => nightsPerMember('2026-10-01', '2026-12-05', members)).toThrow(); // > 60 nights
+    expect(Object.keys(nightsPerMember('2026-10-01', '2026-11-30', [{ id: 'a', joined_on: '2026-10-01', left_on: null }]))).toEqual(['a']); // 60 nights OK
+  });
+
+  it('rollupGuests: rolls guest nets into covering member, supports multiple guests, and preserves sum 0', () => {
+    const members: MoneyMember[] = [
+      { id: 'aman', joined_on: '2026-12-01', left_on: null, is_guest: false },
+      { id: 'riya', joined_on: '2026-12-01', left_on: null, is_guest: false },
+      { id: 'aarav', joined_on: '2026-12-01', left_on: null, is_guest: true, covered_by: 'riya' },
+      { id: 'meera', joined_on: '2026-12-01', left_on: null, is_guest: true, covered_by: 'riya' },
+    ];
+    const nets = { aman: 3000, riya: -1000, aarav: -1500, meera: -500 };
+    const rolled = rollupGuests(nets, members);
+    expect(rolled).toEqual({ aman: 3000, riya: -3000 });
+    expect(Object.values(rolled).reduce((a, b) => a + b, 0)).toBe(0);
+
+    // Rejects guest covered by another guest
+    expect(() =>
+      rollupGuests(
+        { aman: 100, g1: -50, g2: -50 },
+        [
+          { id: 'aman', is_guest: false },
+          { id: 'g1', is_guest: true, covered_by: 'aman' },
+          { id: 'g2', is_guest: true, covered_by: 'g1' },
+        ],
+      ),
+    ).toThrow();
+  });
+
+  it('seeded random test with guests: rolled nets sum to 0 and settle cleanly', () => {
+    let seed = 0x12345678;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed;
+    };
+    const members: MoneyMember[] = [
+      { id: 'm1', joined_on: '2026-12-01', left_on: null, is_guest: false },
+      { id: 'm2', joined_on: '2026-12-01', left_on: null, is_guest: false },
+      { id: 'm3', joined_on: '2026-12-01', left_on: null, is_guest: false },
+      { id: 'g1', joined_on: '2026-12-01', left_on: null, is_guest: true, covered_by: 'm1' },
+      { id: 'g2', joined_on: '2026-12-01', left_on: null, is_guest: true, covered_by: 'm2' },
+    ];
+
+    for (let r = 0; r < 100; r++) {
+      const amt = 500 + (nextRand() % 20000);
+      const payer = members[nextRand() % 3].id;
+      const shares = splitEqual(amt, members.map((m) => m.id));
+      const balances = computeBalances(members, [
+        {
+          amount_minor: amt,
+          category: 'food',
+          expense_date: '2026-12-02',
+          paid_by: payer,
+          shares: Object.entries(shares).map(([member_id, share_minor]) => ({
+            member_id,
+            share_minor,
+          })),
+        },
+      ]);
+      const rawNets: Record<string, number> = {};
+      for (const [id, b] of Object.entries(balances)) rawNets[id] = b.netMinor;
+      const rolled = rollupGuests(rawNets, members);
+      expect(Object.keys(rolled).sort()).toEqual(['m1', 'm2', 'm3']);
+      expect(Object.values(rolled).reduce((a, b) => a + b, 0)).toBe(0);
+      const settlements = simplifyDebts(rolled);
+      const post = { ...rolled };
+      for (const s of settlements) {
+        post[s.from] += s.amountMinor;
+        post[s.to] -= s.amountMinor;
+      }
+      for (const v of Object.values(post)) expect(v).toBe(0);
+    }
+  });
+
+  it('applyConfirmedPayments (advances): organiser collecting advances then paying hotel shrinks settlement', () => {
+    const members: MoneyMember[] = [
+      { id: 'aman', joined_on: '2026-12-01', left_on: null },
+      { id: 'riya', joined_on: '2026-12-01', left_on: null },
+      { id: 'karan', joined_on: '2026-12-01', left_on: null },
+    ];
+    // Aman pays 9000 hotel split equally (3000 each): raw nets aman +6000, riya -3000, karan -3000
+    const bal = computeBalances(members, [
+      {
+        amount_minor: 9000,
+        category: 'stay',
+        expense_date: '2026-12-02',
+        paid_by: 'aman',
+        shares: [
+          { member_id: 'aman', share_minor: 3000 },
+          { member_id: 'riya', share_minor: 3000 },
+          { member_id: 'karan', share_minor: 3000 },
+        ],
+      },
+    ]);
+    const rawNets = {
+      aman: bal.aman.netMinor,
+      riya: bal.riya.netMinor,
+      karan: bal.karan.netMinor,
+    };
+    // Riya & Karan already gave Aman 3000 advance each -> nets become 0!
+    const afterAdvances = applyConfirmedPayments(rawNets, [
+      { from_member_id: 'riya', to_member_id: 'aman', amount_minor: 3000, status: 'confirmed', kind: 'advance' },
+      { from_member_id: 'karan', to_member_id: 'aman', amount_minor: 3000, status: 'confirmed', kind: 'advance' },
+      { from_member_id: 'riya', to_member_id: 'aman', amount_minor: 500, status: 'pending', kind: 'advance' },
+    ]);
+    expect(afterAdvances).toEqual({ aman: 0, riya: 0, karan: 0 });
+    expect(simplifyDebts(afterAdvances)).toEqual([]);
   });
 });

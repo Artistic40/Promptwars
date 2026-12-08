@@ -20,6 +20,16 @@ export interface MoneyMember {
   name?: string;
   joined_on: string; // YYYY-MM-DD
   left_on: string | null; // YYYY-MM-DD or null
+  is_guest?: boolean;
+  covered_by?: string | null;
+}
+
+export interface MoneyPayment {
+  from_member_id: string;
+  to_member_id: string;
+  amount_minor: number;
+  status: 'pending' | 'confirmed';
+  kind?: 'settlement' | 'advance';
 }
 
 export interface MoneyExpenseShare {

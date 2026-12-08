@@ -1,17 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import {
+  applyConfirmedPayments,
   categoryBreakdown,
   computeBalances,
   dayWiseTrend,
   perPersonConsumed,
   perPersonPaid,
+  rollupGuests,
   simplifyDebts,
   totalTripCost,
   type MoneyExpense,
 } from '@/lib/money';
 import { jsonError, requireMember } from '@/lib/api/auth';
-import type { ExpenseRow, MemberRow, StopRow } from '@/lib/api/types';
+import type { ExpenseRow, MemberRow, PaymentRow, StopRow } from '@/lib/api/types';
 
 function diffDaysInclusive(startIso: string, endIso: string): number {
   const [sy, sm, sd] = startIso.split('-').map(Number);
@@ -78,12 +80,57 @@ export async function GET(
   }));
 
   const balances = computeBalances(members, moneyExpenses);
-  const netBalancesMap: Record<string, number> = {};
+  const rawNetMap: Record<string, number> = {};
   for (const [memberId, b] of Object.entries(balances)) {
-    netBalancesMap[memberId] = b.netMinor;
+    rawNetMap[memberId] = b.netMinor;
   }
 
-  const settlements = simplifyDebts(netBalancesMap);
+  const { data: paymentsData } = await supabase
+    .from('payments')
+    .select('*')
+    .eq('trip_id', id)
+    .order('created_at', { ascending: false })
+    .returns<PaymentRow[]>();
+
+  const paymentsList = paymentsData ?? [];
+  const afterPaymentsNets = applyConfirmedPayments(
+    rawNetMap,
+    paymentsList
+      .filter((p) => p.status === 'confirmed')
+      .map((p) => ({
+        from_member_id: p.from_member_id,
+        to_member_id: p.to_member_id,
+        amount_minor: Number(p.amount_minor),
+        status: 'confirmed' as const,
+        kind: p.kind,
+      })),
+  );
+
+  const guestRollups: Record<
+    string,
+    Array<{ guestId: string; guestName: string; netMinor: number }>
+  > = {};
+  for (const m of members) {
+    if (m.is_guest && m.covered_by) {
+      if (!guestRollups[m.covered_by]) {
+        guestRollups[m.covered_by] = [];
+      }
+      guestRollups[m.covered_by].push({
+        guestId: m.id,
+        guestName: m.name,
+        netMinor: afterPaymentsNets[m.id] ?? 0,
+      });
+    }
+  }
+
+  const rolledNets = rollupGuests(afterPaymentsNets, members);
+  for (const [mId, net] of Object.entries(rolledNets)) {
+    if (balances[mId]) {
+      balances[mId] = { ...balances[mId], netMinor: net };
+    }
+  }
+
+  const settlements = simplifyDebts(rolledNets);
   const totalCostMinor = totalTripCost(moneyExpenses);
   const paidByMember = perPersonPaid(members, moneyExpenses);
   const consumedByMember = perPersonConsumed(members, moneyExpenses);
@@ -168,6 +215,9 @@ export async function GET(
     travelMinutes: totalTravelMinutes,
     travelHours,
     balances,
+    rolledNets,
+    guestRollups,
+    payments: paymentsList,
     settlements,
     perPersonConsumedMinor: consumedByMember,
     perPersonPaidMinor: paidByMember,

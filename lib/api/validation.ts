@@ -144,15 +144,47 @@ export const expenseInputSchema = z.object({
   category: expenseCategorySchema,
   expense_date: isoDateSchema,
   paid_by: z.string().uuid('paid_by must be a valid member UUID'),
-  split_type: z.enum(['equal', 'exact', 'itemised']),
+  split_type: z.enum(['equal', 'exact', 'itemised', 'nights']),
   is_fixed: z.boolean().optional().default(false),
   participant_ids: z.array(z.string().uuid()).optional(),
   shares: z.record(z.string().uuid(), z.number().int().min(0)).optional(),
   items: z.array(itemisedItemInputSchema).min(1).max(30).optional(),
   extra: z.string().optional(),
   extra_minor: z.number().int().optional(),
+  stay_from: isoDateSchema.optional(),
+  stay_to: isoDateSchema.optional(),
   override: z.boolean().optional().default(false),
   requestId: z.string().trim().min(1).max(128).optional(),
+});
+
+export const createGuestSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Guest name is required')
+    .max(40, 'Name must be 40 characters or fewer'),
+  covered_by: z.string().uuid('covered_by must be a valid member UUID'),
+  joined_on: isoDateSchema.optional(),
+});
+
+export const createPaymentSchema = z
+  .object({
+    from_member_id: z.string().uuid(),
+    to_member_id: z.string().uuid(),
+    amount: z.string().min(1).optional(),
+    amount_minor: z.number().int().positive().optional(),
+    kind: z.enum(['settlement', 'advance']).optional().default('settlement'),
+    note: z.string().trim().max(140).nullable().optional(),
+    auto_confirm: z.boolean().optional().default(false),
+    requestId: z.string().trim().min(1).max(128).optional(),
+  })
+  .refine((d) => d.from_member_id !== d.to_member_id, {
+    message: 'Sender and receiver must be different members.',
+    path: ['to_member_id'],
+  });
+
+export const patchPaymentSchema = z.object({
+  status: z.enum(['confirmed', 'rejected']),
 });
 
 export const patchExpenseSchema = expenseInputSchema.extend({

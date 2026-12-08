@@ -83,6 +83,8 @@ export async function POST(
       is_fixed: parsed.data.is_fixed,
       items: prepared.data.items ?? null,
       extra_minor: prepared.data.extra_minor ?? null,
+      stay_from: prepared.data.stay_from ?? null,
+      stay_to: prepared.data.stay_to ?? null,
       created_by: auth.ctx.member.id,
       ...(requestId ? { request_id: requestId } : {}),
     })

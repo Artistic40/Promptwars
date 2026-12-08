@@ -12,6 +12,9 @@ export interface ExpenseItemStored {
   member_ids: string[];
 }
 
+export type PaymentKind = 'settlement' | 'advance';
+export type PaymentStatus = 'pending' | 'confirmed' | 'rejected';
+
 export interface TripRow {
   id: string;
   name: string;
@@ -22,6 +25,8 @@ export interface TripRow {
   currency: string;
   join_code: string;
   status: TripStatus;
+  large_expense_minor?: number | null;
+  pinned_note?: string | null;
   created_at: string;
 }
 
@@ -32,7 +37,24 @@ export interface MemberRow {
   role: MemberRole;
   joined_on: string;
   left_on: string | null;
+  is_guest?: boolean;
+  covered_by?: string | null;
   created_at: string;
+}
+
+export interface PaymentRow {
+  id: string;
+  trip_id: string;
+  from_member_id: string;
+  to_member_id: string;
+  amount_minor: number;
+  kind: PaymentKind;
+  status: PaymentStatus;
+  note: string | null;
+  request_id?: string | null;
+  created_by: string;
+  created_at: string;
+  confirmed_at?: string | null;
 }
 
 export interface StopRow {

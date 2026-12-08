@@ -41,3 +41,9 @@
 
 3. **Closed trip status code**
    - `requireOpenTrip` now returns HTTP `409` for all mutations on closed trips (expenses, stops, and members).
+
+## Billing Features (Nights Split)
+
+1. **Nights counting rule (`nightsPerMember`)**
+   - A stay from `stayFrom` to `stayTo` covers each night date `d` where `stayFrom <= d < stayTo` (check-in night inclusive, check-out day exclusive), computed using pure `YYYY-MM-DD` calendar arithmetic without `Date` objects (maximum 60 nights).
+   - A member is counted for night `d` when `joined_on <= d` and (`left_on IS NULL` or `d < left_on`). Notice that on a member's `left_on` day they are assumed to leave that day and do not stay that night (`d < left_on`).

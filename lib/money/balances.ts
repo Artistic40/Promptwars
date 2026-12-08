@@ -1,4 +1,10 @@
-import type { MemberBalance, MoneyExpense, MoneyMember, Settlement } from './types';
+import type {
+  MemberBalance,
+  MoneyExpense,
+  MoneyMember,
+  MoneyPayment,
+  Settlement,
+} from './types';
 
 function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -146,4 +152,81 @@ export function simplifyDebts(
   }
 
   return settlements;
+}
+
+/**
+ * Applies confirmed payments (settlements or advances) to a net balance map.
+ * Payer's net increases (+amount), receiver's net decreases (-amount).
+ * Asserts the sum of nets stays 0.
+ */
+export function applyConfirmedPayments(
+  nets: Record<string, number>,
+  payments: readonly MoneyPayment[],
+): Record<string, number> {
+  const next: Record<string, number> = { ...nets };
+  for (const p of payments) {
+    if (p.status !== 'confirmed') continue;
+    if (!Number.isSafeInteger(p.amount_minor) || p.amount_minor <= 0) {
+      throw new Error(`Payment amount_minor must be positive integer, got ${p.amount_minor}.`);
+    }
+    if (p.from_member_id === p.to_member_id) {
+      throw new Error('Payment from_member_id and to_member_id must differ.');
+    }
+    if (next[p.from_member_id] === undefined || next[p.to_member_id] === undefined) {
+      throw new Error('Payment references a member not in the net map.');
+    }
+    next[p.from_member_id] += p.amount_minor;
+    next[p.to_member_id] -= p.amount_minor;
+  }
+
+  const sum = Object.values(next).reduce((a, b) => a + b, 0);
+  if (sum !== 0) {
+    throw new Error(`applyConfirmedPayments invariant violated: sum is ${sum}, expected 0.`);
+  }
+  return next;
+}
+
+/**
+ * Rolls each guest's net balance into their covering member and omits guests from the map.
+ * Rejects guests without a valid non-guest covering member. Asserts sum stays 0.
+ */
+export function rollupGuests(
+  nets: Record<string, number>,
+  members: readonly Pick<MoneyMember, 'id' | 'is_guest' | 'covered_by'>[],
+): Record<string, number> {
+  const inputSum = Object.values(nets).reduce((a, b) => a + b, 0);
+  if (inputSum !== 0) {
+    throw new Error(`Input nets must sum to 0, got ${inputSum}.`);
+  }
+
+  const memberMap = new Map(members.map((m) => [m.id, m]));
+  const rolled: Record<string, number> = {};
+
+  for (const m of members) {
+    if (!m.is_guest) {
+      rolled[m.id] = nets[m.id] ?? 0;
+    }
+  }
+
+  for (const m of members) {
+    if (!m.is_guest) continue;
+    if (!m.covered_by) {
+      throw new Error(`Guest "${m.id}" has no covered_by member.`);
+    }
+    const cover = memberMap.get(m.covered_by);
+    if (!cover) {
+      throw new Error(`Guest "${m.id}" covering member "${m.covered_by}" not found.`);
+    }
+    if (cover.is_guest) {
+      throw new Error(`Guest "${m.id}" cannot be covered by another guest "${cover.id}".`);
+    }
+    rolled[cover.id] = (rolled[cover.id] ?? 0) + (nets[m.id] ?? 0);
+  }
+
+  const outputSum = Object.values(rolled).reduce((a, b) => a + b, 0);
+  if (outputSum !== 0) {
+    throw new Error(`rollupGuests invariant violated: sum is ${outputSum}, expected 0.`);
+  }
+
+  return rolled;
 }

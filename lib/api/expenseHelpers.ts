@@ -1,6 +1,8 @@
 import {
   isMemberEligible,
+  nightsPerMember,
   parseAmount,
+  splitByShares,
   splitEqual,
   splitItemised,
   validateExact,
@@ -22,6 +24,8 @@ export interface PreparedExpense {
   shares: PreparedShare[];
   items?: ExpenseItemStored[] | null;
   extra_minor?: number | null;
+  stay_from?: string | null;
+  stay_to?: string | null;
 }
 
 function parseSignedExtra(raw: string, currency: string): number {
@@ -68,6 +72,8 @@ export function prepareExpenseData(
   let amountMinor = 0;
   let storedItems: ExpenseItemStored[] | null = null;
   let storedExtraMinor: number | null = null;
+  let storedStayFrom: string | null = null;
+  let storedStayTo: string | null = null;
   let rawSharesMap: Record<string, number>;
   let participantIds: string[];
 
@@ -182,7 +188,36 @@ export function prepareExpenseData(
       };
     }
 
-    if (input.split_type === 'equal') {
+    if (input.split_type === 'nights') {
+      if (!input.stay_from || !input.stay_to) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'stay_from and stay_to are required for nights split.',
+        };
+      }
+      try {
+        const weights = nightsPerMember(input.stay_from, input.stay_to, members);
+        const presentIds = Object.keys(weights);
+        if (presentIds.length === 0) {
+          return {
+            ok: false,
+            status: 400,
+            error: 'No trip members were present during those stay dates.',
+          };
+        }
+        rawSharesMap = splitByShares(amountMinor, weights);
+        participantIds = presentIds;
+        storedStayFrom = input.stay_from;
+        storedStayTo = input.stay_to;
+      } catch (err) {
+        return {
+          ok: false,
+          status: 400,
+          error: err instanceof Error ? err.message : 'Invalid stay dates.',
+        };
+      }
+    } else if (input.split_type === 'equal') {
       if (!input.participant_ids || input.participant_ids.length === 0) {
         return {
           ok: false,
@@ -247,7 +282,10 @@ export function prepareExpenseData(
   const preparedShares: PreparedShare[] = [];
   for (const memberId of participantIds) {
     const member = memberMap.get(memberId)!;
-    const eligible = isMemberEligible(member, input.expense_date);
+    const eligible =
+      input.split_type === 'nights'
+        ? true
+        : isMemberEligible(member, input.expense_date);
 
     if (!eligible) {
       if (!input.override) {
@@ -284,6 +322,8 @@ export function prepareExpenseData(
       shares: preparedShares,
       items: storedItems,
       extra_minor: storedExtraMinor,
+      stay_from: storedStayFrom,
+      stay_to: storedStayTo,
     },
   };
 }

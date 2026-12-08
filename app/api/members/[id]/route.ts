@@ -94,6 +94,10 @@ export async function PATCH(
     return jsonError('left_on cannot be before joined_on.', 400);
   }
 
+  if (targetMember.is_guest && nextRole === 'admin') {
+    return jsonError('Guests cannot be made admins.', 400);
+  }
+
   if (targetMember.role === 'admin' && (nextLeftOn !== null || nextRole !== 'admin')) {
     const { count: otherAdminsCount, error: adminCountError } = await supabase
       .from('members')
