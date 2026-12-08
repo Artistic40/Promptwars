@@ -605,3 +605,9 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - Verified with Playwright against `next start -p 3100` (fresh trip `LT-B9-*`, clicked `Balances`, reloaded page):
   - `hashAfterReload: "#balances"`
   - Rendered `"Your net balance (Aman) ... Settlement plan Fewest transfers to settle everyone"`.
+
+## Step 9: B10 — Pinned Note Banner and `NEXT_PUBLIC_APP_URL` Invite Links
+- Updated `components/trip/TripWorkspace.tsx` to render `trip.pinned_note` as a compact, component-state dismissible banner (`data-testid="pinned-note-banner"`).
+- Updated `components/trip/PeopleTab.tsx` (`shareInvite` and `copyLink`) to use `getInviteOrigin()` returning `process.env.NEXT_PUBLIC_APP_URL || window.location.origin`.
+- Verified via Playwright against `next start -p 3100` on fresh trip `LT-B10-*` with `pinned_note: "Meet at Gate 3 at 06:00 AM sharp"`:
+  - `{"hasNote":true,"countAfterDismiss":0}`.

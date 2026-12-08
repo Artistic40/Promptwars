@@ -51,6 +51,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
   const [memberId, setMemberId] = useState<string | null | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<TabId>('route');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [dismissedNoteText, setDismissedNoteText] = useState<string | null>(null);
 
   useEffect(() => {
     setMemberId(getTripMemberId(tripId));
@@ -287,6 +288,23 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
 
       {/* Main tab content */}
       <main className="mx-auto max-w-4xl px-4 py-4">
+        {trip.pinned_note && dismissedNoteText !== trip.pinned_note && (
+          <div
+            role="status"
+            data-testid="pinned-note-banner"
+            className="mb-3 flex items-start justify-between gap-3 rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--elevated)] px-3.5 py-2.5 text-[14px] text-[var(--ink)]"
+          >
+            <p className="min-w-0 flex-1 break-words">{trip.pinned_note}</p>
+            <button
+              type="button"
+              onClick={() => setDismissedNoteText(trip.pinned_note ?? null)}
+              aria-label="Dismiss pinned note"
+              className="shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {activeTab === 'route' && (
           <RouteTab
             trip={trip}

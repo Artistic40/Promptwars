@@ -123,8 +123,14 @@ export function PeopleTab({
     }).length;
   }
 
+  function getInviteOrigin(): string {
+    const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configured) return configured.replace(/\/+$/, '');
+    return typeof window !== 'undefined' ? window.location.origin : '';
+  }
+
   async function shareInvite() {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = getInviteOrigin();
     const url = `${origin}/join?code=${trip.join_code}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -193,8 +199,7 @@ export function PeopleTab({
   }
 
   function copyLink() {
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = getInviteOrigin();
     navigator.clipboard?.writeText(`${origin}/join?code=${trip.join_code}`);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
