@@ -668,3 +668,37 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - `npx tsc --noEmit`: exit code 0.
 - `npm test`: `8 passed (8)`, `48 passed (48)` (Fixture A `Aman +4900, Riya -1700, Karan -2900, Neha -300` passing).
 - `npm run build`: exit code 0.
+
+## Live Vercel Verification (`https://promptwars-nine-beta.vercel.app`)
+1. **REACHABLE**: PASS — HTTP 200, no Vercel login/protection, title `TripSplit — Collaborative Group Trip Planner`.
+2. **DEMO (`390x844`)**: PASS — Demo click -> interactive `4033ms` (< 5s), `netSum: 0`, `settlementCount: 3`.
+3. **FIXTURE A**: PASS — `Aman: 490000`, `Riya: -170000`, `Karan: -290000`, `Neha: -30000`; settlements `Karan->Aman 290000`, `Riya->Aman 170000`, `Neha->Aman 30000`.
+4. **TWO USERS AT ONCE**: PASS — Aman `#exp-title` & `#exp-amount` preserved over 10s; Riya added 5 expenses; `summary5xxCount: 0`; Aman saw all 5 within 10s.
+5. **MENU (`390x844`)**: PASS — Last member row `OverflowMenu` fully inside viewport (`x:185, y:639.75, width:172, height:146`), 3 items clickable.
+6. **JOURNEY**: PASS — Changed Riya `"Boarded at"` to `Muzaffarpur`; row updated to `Muzaffarpur → Patna`; summary included `Journey:` section (`- Aman: Darbhanga → Patna`, `- Riya: Muzaffarpur → Patna`, `- Karan: Darbhanga → Patna`).
+7. **CLOSE + PAY**: PASS — `closeStatus: 200`, `payCreateStatus: 201`, `payConfirmStatus: 200`, `expOnClosedStatus: 409` (`"Trip is closed. Reopen the trip to make changes."`).
+8. **TAB PERSISTENCE**: PASS — Reloaded on `#balances` with `hashAfterReload: "#balances"` and `balancesActive: true`.
+9. **EXTRAS CHECK**: 9/12 PASS (`payments`, `advances`, `pinnedNoteBanner`, `itemisedSplit`, `nightsSplit`, `guests`, `queries`, `multiCurrency`, `darkModeToggle`), 3/12 FAIL (`polls`, `checklist`, `updatesFeed` — HTTP 404, not built).
+10. **JOIN LINKS**: PASS — Padded `" R68WUK "` normalized to `"R68WUK"`; `Meera` joined with `joined_on: "2026-12-06"` inside `["2026-12-01","2026-12-06"]`.
+11. **CLEANUP**: PASS — Deleted `13` created trip IDs from `audit/live/created-trips.json`; `remainingTargetTripsCount: 0`.
+
+## README Update Verification
+- Derived GitHub URL from `git remote get-url origin`: `https://github.com/Artistic40/Promptwars`
+- `git diff --stat`:
+  - `PROGRESS.md | 13 +++++++++++++` (live test evidence)
+  - `README.md | 31 +++++++++++++++++++++----------`
+- Search for `poll|checklist|updates feed` in `README.md`:
+  - `README.md:10:- Live balances (polls every 4s) and minimal-transaction settlement`
+- First 8 lines of `README.md`:
+  ```markdown
+  # TripSplit
+  Collaborative group-trip planner: shared route, live expense balances, and minimal-transaction settlement.
+  **Live demo:** https://promptwars-nine-beta.vercel.app
+  **GitHub:** https://github.com/Artistic40/Promptwars
+
+  ## Features
+  - Shared trip route with stops, and per-member "boarded at / got off at" journeys
+  - Expenses with equal, itemised and nights-based splits, plus guests
+  ```
+- `git ls-files | findstr /i ".env"`:
+  - `.env.example` (`.env.local` is not tracked).

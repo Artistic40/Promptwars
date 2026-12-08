@@ -1,14 +1,25 @@
 # TripSplit
+Collaborative group-trip planner: shared route, live expense balances, and minimal-transaction settlement.
+**Live demo:** https://promptwars-nine-beta.vercel.app
+**GitHub:** https://github.com/Artistic40/Promptwars
 
-A collaborative group trip planner for multi-stop routes, shared expenses, late-joiner/early-leaver eligibility, live balances, and minimal-transaction settlement.
+## Features
+- Shared trip route with stops, and per-member "boarded at / got off at" journeys
+- Expenses with equal, itemised and nights-based splits, plus guests
+- Late-joiner and early-leaver eligibility rules
+- Live balances (polls every 4s) and minimal-transaction settlement
+- Payments, advances and queries, including settling after a trip is closed
+- Multi-currency support
+- Pinned trip note
+- Closing analysis with a shareable summary
+- Light and dark mode
+- Integer-only money math, so there are no rounding drift errors
 
-## Tech Stack
-- **Framework:** Next.js (App Router) + TypeScript
-- **Styling:** Tailwind CSS
-- **Database:** Supabase (PostgreSQL, accessed via server-side API routes)
-- **Data Fetching:** SWR (4s polling)
-- **Charts:** Recharts
-- **Testing:** Vitest
+## Tech
+Next.js (App Router), TypeScript, Tailwind, Supabase Postgres, SWR, Recharts, Vitest.
+
+## Try it
+Click **Demo** on the home page for a pre-filled trip.
 
 ## Setup
 
