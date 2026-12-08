@@ -61,3 +61,66 @@ Route (app)
 
 ○  (Static)  prerendered as static content
 ```
+
+---
+
+## Goal 2: Database and API
+
+### Summary
+- Implemented server-side Supabase client (`lib/supabase.ts`) and API helpers (`lib/api/auth.ts`, `lib/api/validation.ts`, `lib/api/types.ts`, `lib/api/joinCode.ts`, `lib/api/expenseHelpers.ts`).
+- Implemented all 13 API route handlers under `app/api/`:
+  - `POST /api/trips`, `POST /api/join`, `GET/PATCH /api/trips/[id]`
+  - `POST /api/trips/[id]/close`, `POST /api/trips/[id]/reopen`
+  - `PATCH /api/members/[id]`
+  - `POST /api/trips/[id]/stops`, `POST /api/trips/[id]/stops/reorder`, `PATCH/DELETE /api/stops/[id]`
+  - `POST /api/trips/[id]/expenses`, `PATCH/DELETE /api/expenses/[id]`
+  - `GET /api/trips/[id]/summary`, `POST /api/demo`
+- Added `GRANT` statements for `service_role` in `supabase/schema.sql`.
+- Added API eligibility/override unit tests (`lib/api/__tests__/api-validation.test.ts`).
+- Verified against the live Supabase database with `scripts/smoke-test.ts` and `scripts/concurrency-test.ts`.
+
+### Verification Evidence
+
+#### `npx tsx scripts/smoke-test.ts`
+```text
+◇ injected env (3) from .env.local
+Running smoke test against http://localhost:3000...
+Created trip 3846c739-3aa4-481e-ace3-cb875192eb27 (joinCode=6G5AGB), Aman=eeb2d7e0-28e3-4338-a334-86ebfb7bb5a9
+Joined Riya, Karan (Day 1) and Neha (Day 4)
+Added Jaipur and middle stop Ajmer
+Ineligible Neha expense rejected (400): Neha is not eligible for an expense on 2026-12-02 (joined on 2026-12-04).
+Non-admin override rejected (403): Only the trip admin can override member eligibility.
+Admin override succeeded (201), deleting test expense before Fixture A...
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+```
+
+#### `npx tsx scripts/concurrency-test.ts`
+```text
+◇ injected env (3) from .env.local
+Running concurrency test against http://localhost:3000...
+Parallel PATCH statuses: [ 200, 409 ]
+Stop positions after parallel inserts: [ 0, 1, 2, 3 ]
+Concurrency test PASSED.
+```
+
+#### `npm test`
+```text
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > rejects expense dated before member joined_on without override 6ms
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > rejects override=true when requested by a non-admin member 1ms
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > allows admin override=true and marks ineligible participant with is_override=true 2ms
+ ... (all 11 lib/money tests passed)
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+```
+
+#### `npm run build`
+```text
+✓ Compiled successfully in 1804ms
+  Running TypeScript ...
+  Finished TypeScript in 6.0s ...
+  ✓ Generating static pages using 11 workers (7/7) in 625ms
+```
+

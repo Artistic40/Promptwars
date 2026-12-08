@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { getSupabaseAdmin } from '@/lib/supabase';
+import { jsonError, parseJsonBody, todayIsoDate } from '@/lib/api/auth';
+import { joinTripSchema } from '@/lib/api/validation';
+import type { MemberRow, TripRow } from '@/lib/api/types';
+
+export async function POST(req: NextRequest) {
+  const parsed = await parseJsonBody(req, joinTripSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
+
+  const { joinCode, name } = parsed.data;
+  const supabase = getSupabaseAdmin();
+
+  const { data: trip, error: tripError } = await supabase
+    .from('trips')
+    .select('*')
+    .eq('join_code', joinCode)
+    .maybeSingle<TripRow>();
+
+  if (tripError) {
+    return jsonError(tripError.message, 500);
+  }
+  if (!trip) {
+    return jsonError('Invalid join code. Trip not found.', 404);
+  }
+
+  const { data: member, error: memberError } = await supabase
+    .from('members')
+    .insert({
+      trip_id: trip.id,
+      name,
+      role: 'member',
+      joined_on: todayIsoDate(),
+    })
+    .select('*')
+    .single<MemberRow>();
+
+  if (memberError || !member) {
+    return jsonError(memberError?.message ?? 'Failed to join trip.', 500);
+  }
+
+  return NextResponse.json(
+    {
+      tripId: trip.id,
+      memberId: member.id,
+    },
+    { status: 201 },
+  );
+}

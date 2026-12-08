@@ -1,0 +1,115 @@
+import { z } from 'zod';
+import { EXPENSE_CATEGORIES } from '@/lib/money';
+
+export const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
+
+export const travelModeSchema = z.enum([
+  'car',
+  'bus',
+  'train',
+  'flight',
+  'bike',
+  'walk',
+]);
+
+export const expenseCategorySchema = z.enum(
+  EXPENSE_CATEGORIES as [string, ...string[]],
+);
+
+export const createTripSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Trip name is required').max(120),
+    origin: z.string().trim().min(1, 'Origin is required').max(120),
+    destination: z.string().trim().min(1, 'Destination is required').max(120),
+    start_date: isoDateSchema,
+    end_date: isoDateSchema,
+    currency: z.string().trim().min(1, 'Currency is required').max(10),
+    creator_name: z.string().trim().min(1, 'Your name is required').max(80),
+  })
+  .refine((data) => data.end_date >= data.start_date, {
+    message: 'end_date must be on or after start_date',
+    path: ['end_date'],
+  });
+
+export const patchTripSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    start_date: isoDateSchema.optional(),
+    end_date: isoDateSchema.optional(),
+    currency: z.string().trim().min(1).max(10).optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.start_date !== undefined ||
+      data.end_date !== undefined ||
+      data.currency !== undefined,
+    { message: 'At least one field must be provided.' },
+  );
+
+export const joinTripSchema = z.object({
+  joinCode: z
+    .string()
+    .trim()
+    .transform((s) => s.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9]{6}$/, 'Join code must be 6 letters or digits')),
+  name: z.string().trim().min(1, 'Display name is required').max(80),
+});
+
+export const patchMemberSchema = z
+  .object({
+    joined_on: isoDateSchema.optional(),
+    left_on: isoDateSchema.nullable().optional(),
+  })
+  .refine(
+    (data) => data.joined_on !== undefined || data.left_on !== undefined,
+    { message: 'At least one of joined_on or left_on must be provided.' },
+  );
+
+export const createStopSchema = z.object({
+  afterStopId: z.string().uuid('afterStopId must be a valid UUID'),
+  name: z.string().trim().min(1, 'Stop name is required').max(120),
+  arrive_at: z.string().datetime({ offset: true }).nullable().optional(),
+  depart_at: z.string().datetime({ offset: true }).nullable().optional(),
+  stay_minutes: z.number().int().min(0).nullable().optional(),
+  notes: z.string().max(1000).nullable().optional(),
+  lat: z.number().finite().nullable().optional(),
+  lng: z.number().finite().nullable().optional(),
+});
+
+export const patchStopSchema = z.object({
+  version: z.number().int().min(1, 'version is required'),
+  name: z.string().trim().min(1).max(120).optional(),
+  arrive_at: z.string().datetime({ offset: true }).nullable().optional(),
+  depart_at: z.string().datetime({ offset: true }).nullable().optional(),
+  stay_minutes: z.number().int().min(0).nullable().optional(),
+  notes: z.string().max(1000).nullable().optional(),
+  mode_to_next: travelModeSchema.nullable().optional(),
+  lat: z.number().finite().nullable().optional(),
+  lng: z.number().finite().nullable().optional(),
+});
+
+export const reorderStopSchema = z.object({
+  stopId: z.string().uuid('stopId must be a valid UUID'),
+  newPosition: z.number().int().min(0),
+});
+
+export const expenseInputSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(160),
+  amount: z.string().trim().min(1).optional(),
+  amount_minor: z.number().int().positive().optional(),
+  category: expenseCategorySchema,
+  expense_date: isoDateSchema,
+  paid_by: z.string().uuid('paid_by must be a valid member UUID'),
+  split_type: z.enum(['equal', 'exact']),
+  is_fixed: z.boolean().optional().default(false),
+  participant_ids: z.array(z.string().uuid()).optional(),
+  shares: z.record(z.string().uuid(), z.number().int().min(0)).optional(),
+  override: z.boolean().optional().default(false),
+});
+
+export const patchExpenseSchema = expenseInputSchema.extend({
+  version: z.number().int().min(1, 'version is required'),
+});

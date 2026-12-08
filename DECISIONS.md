@@ -21,3 +21,11 @@
 
 5. **Folder structure**
    - Placeholder `.gitkeep` files added in `app/api/`, `components/ui/`, and `supabase/` for Goal 1 scaffolding before database and UI goals.
+
+## Goal 2: Database and API
+
+1. **Trip creator `joined_on` date**
+   - When a trip is created via `POST /api/trips`, the admin creator's `joined_on` defaults to the trip's `start_date` (while members joining later via `POST /api/join` default to `today` in UTC `YYYY-MM-DD`). This ensures the trip creator is eligible for Day 1 expenses even when planning a future trip.
+
+2. **Consistent API field naming**
+   - Request bodies use `snake_case` matching `supabase/schema.sql` (`start_date`, `end_date`, `joined_on`, `left_on`, `mode_to_next`, `expense_date`, `paid_by`, `split_type`, `is_fixed`, `participant_ids`), with `joinCode`, `afterStopId`, `stopId`, `newPosition` matching `SPEC.md` endpoint descriptions.
