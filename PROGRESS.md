@@ -649,3 +649,16 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - `PATCH /api/members/[id] rejects reversed stop order (board > alight) with 400` — PASS (3ms)
   - `POST /api/join accepts valid stops and rejects reversed stops with 400` — PASS (51ms)
   - Full suite: `7 passed (7)`, `46 passed (46)`, including Fixture A (`Aman +4900, Riya -1700, Karan -2900, Neha -300`).
+
+## Follow-up Step 4: UI + SUMMARY — Member Journey Selects, Row Line, and Summary Section
+- Created `lib/client/journey.ts` (`formatMemberJourney`, `buildShareableSummaryText`) with the `"Journey"` section placed after `Members:` and before `Settlement:` (omitted when the route has no stops).
+- Added `"Boarded at"` and `"Got off at"` selects to:
+  - `components/trip/PeopleTab.tsx` member edit sheet (defaulting to first/last route stops) + member row journey subtitle (`BoardStop → AlightStop`), with `stops` passed from `components/trip/TripWorkspace.tsx`.
+  - `app/join/page.tsx` join form backed by `GET /api/join?code=...` (`app/api/join/route.ts`).
+- Added `Journey` card and updated `handleShareSummary` in `components/trip/SummaryTab.tsx`.
+- Vitest (`lib/client/__tests__/journey-summary.test.ts`):
+  - `includes Journey section after Members and before Settlement for 2-member trip (default + custom)` — PASS (61ms)
+  - `omits Journey section when route has no stops` — PASS (2ms)
+  - Full suite: `8 passed (8)`, `48 passed (48)`.
+- Playwright (`verify-journey.ts` on `next start -p 3000`, changing Riya `"Boarded at"` to `Jaipur`):
+  - `{"peopleHasJourney":true,"summaryCardHasJourney":true,"hasJourneySection":true}` (Riya row updated to `Jaipur → Udaipur`, Summary Journey card & clipboard text updated to `- Riya: Jaipur → Udaipur`).

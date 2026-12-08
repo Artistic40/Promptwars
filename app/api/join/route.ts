@@ -4,7 +4,48 @@ import { jsonError, parseJsonBody, requireOpenTrip, todayIsoDate } from '@/lib/a
 import { clampIsoDate } from '@/lib/time';
 import { joinTripSchema } from '@/lib/api/validation';
 import { validateMemberJourneyStops } from '@/lib/api/journey';
-import type { MemberRow, TripRow } from '@/lib/api/types';
+import type { MemberRow, StopRow, TripRow } from '@/lib/api/types';
+
+export async function GET(req: NextRequest) {
+  const code = (req.nextUrl.searchParams.get('code') ?? '')
+    .replace(/\s+/g, '')
+    .toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    return jsonError('Invalid join code.', 400);
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: trip, error: tripError } = await supabase
+    .from('trips')
+    .select('id, name, status')
+    .eq('join_code', code)
+    .maybeSingle<Pick<TripRow, 'id' | 'name' | 'status'>>();
+
+  if (tripError) {
+    return jsonError(tripError.message, 500);
+  }
+  if (!trip) {
+    return jsonError('Trip not found.', 404);
+  }
+
+  const { data: stops, error: stopsError } = await supabase
+    .from('stops')
+    .select('id, name, position')
+    .eq('trip_id', trip.id)
+    .order('position', { ascending: true })
+    .returns<Array<Pick<StopRow, 'id' | 'name' | 'position'>>>();
+
+  if (stopsError) {
+    return jsonError(stopsError.message, 500);
+  }
+
+  return NextResponse.json({
+    tripId: trip.id,
+    name: trip.name,
+    status: trip.status,
+    stops: stops ?? [],
+  });
+}
 
 export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, joinTripSchema);

@@ -348,6 +348,7 @@ export function TripWorkspace({ tripId }: { tripId: string }) {
             trip={trip}
             currentMember={currentMember}
             members={members}
+            stops={stops}
             expenses={expenses}
             hasExpenses={expenses.length > 0}
             summary={summaryData}

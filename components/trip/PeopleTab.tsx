@@ -19,13 +19,15 @@ import { getCurrencySymbol } from '@/lib/client/format';
 import { sanitizeAmountInput } from '@/lib/client/expense-ux';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import { formatDateRange, formatDateShort } from '@/lib/client/format';
+import { formatMemberJourney } from '@/lib/client/journey';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
-import type { ExpenseRow, MemberRow, TripRow } from '@/lib/api/types';
+import type { ExpenseRow, MemberRow, StopRow, TripRow } from '@/lib/api/types';
 
 export function PeopleTab({
   trip,
   currentMember,
   members,
+  stops,
   expenses,
   hasExpenses,
   summary,
@@ -36,6 +38,7 @@ export function PeopleTab({
   trip: TripRow;
   currentMember: MemberRow;
   members: MemberRow[];
+  stops: StopRow[];
   expenses: ExpenseRow[];
   hasExpenses: boolean;
   summary: SummaryPayload | undefined;
@@ -62,7 +65,11 @@ export function PeopleTab({
   const [editingMember, setEditingMember] = useState<MemberRow | null>(null);
   const [joinedOn, setJoinedOn] = useState('');
   const [leftOn, setLeftOn] = useState('');
+  const [boardStopId, setBoardStopId] = useState('');
+  const [alightStopId, setAlightStopId] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const orderedStops = [...stops].sort((a, b) => a.position - b.position);
 
   const [leavingMember, setLeavingMember] = useState<MemberRow | null>(null);
   const [leaveDate, setLeaveDate] = useState(trip.end_date);
@@ -267,6 +274,15 @@ export function PeopleTab({
     setEditingMember(member);
     setJoinedOn(member.joined_on);
     setLeftOn(member.left_on ?? '');
+    if (orderedStops.length > 0) {
+      setBoardStopId(member.board_stop_id ?? orderedStops[0].id);
+      setAlightStopId(
+        member.alight_stop_id ?? orderedStops[orderedStops.length - 1].id,
+      );
+    } else {
+      setBoardStopId('');
+      setAlightStopId('');
+    }
   }
 
   function openMarkLeft(member: MemberRow) {
@@ -279,14 +295,20 @@ export function PeopleTab({
     if (!editingMember) return;
     setSaving(true);
     try {
+      const body: Record<string, unknown> = {
+        joined_on: joinedOn,
+        left_on: leftOn ? leftOn : null,
+      };
+      if (orderedStops.length > 0) {
+        body.board_stop_id = boardStopId || orderedStops[0].id;
+        body.alight_stop_id =
+          alightStopId || orderedStops[orderedStops.length - 1].id;
+      }
       await apiFetch(
         `/api/members/${editingMember.id}`,
         {
           method: 'PATCH',
-          body: JSON.stringify({
-            joined_on: joinedOn,
-            left_on: leftOn ? leftOn : null,
-          }),
+          body: JSON.stringify(body),
         },
         memberId,
       );
@@ -374,6 +396,7 @@ export function PeopleTab({
               member.joined_on,
               member.left_on ?? trip.end_date,
             );
+            const journeyLabel = formatMemberJourney(member, orderedStops);
             const isOwed = netMinor > 0;
 
             return (
@@ -415,6 +438,11 @@ export function PeopleTab({
                       <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
                         {stayWindow}
                         {member.left_on ? ` · Left ${formatDateShort(member.left_on)}` : ''}
+                      </p>
+                    )}
+                    {journeyLabel && (
+                      <p className="text-[13px] font-medium text-[var(--muted)]">
+                        {journeyLabel}
                       </p>
                     )}
                   </div>
@@ -638,6 +666,34 @@ export function PeopleTab({
             min={joinedOn}
             onChange={(e) => setLeftOn(e.target.value)}
           />
+          {orderedStops.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                id="member-board-stop"
+                label="Boarded at"
+                value={boardStopId}
+                onChange={(e) => setBoardStopId(e.target.value)}
+              >
+                {orderedStops.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                id="member-alight-stop"
+                label="Got off at"
+                value={alightStopId}
+                onChange={(e) => setAlightStopId(e.target.value)}
+              >
+                {orderedStops.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           {editingMember &&
             (() => {
               const count = countOutsideWindow(

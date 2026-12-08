@@ -29,8 +29,11 @@ import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import {
   formatCurrency,
   formatDateShort,
-  formatSignedCurrency,
 } from '@/lib/client/format';
+import {
+  buildShareableSummaryText,
+  formatMemberJourney,
+} from '@/lib/client/journey';
 import type { MemberRow, StopRow, TripRow } from '@/lib/api/types';
 
 // Derived chart tones via CSS variables + SVG pattern IDs for non-colour distinction
@@ -159,26 +162,8 @@ export function SummaryTab({
 
   function handleShareSummary() {
     if (!summary) return;
-    const lines: string[] = [
-      `${trip.name} (${trip.origin} → ${trip.destination})`,
-      `Total: ${formatCurrency(summary.totalCostMinor, trip.currency)}`,
-      '',
-      'Members:',
-      ...members.map((m) => {
-        const b = summary.balances[m.id];
-        if (!b) return `- ${m.name}: 0`;
-        return `- ${m.name}: Paid ${formatCurrency(b.paidMinor, trip.currency)}, Share ${formatCurrency(b.consumedMinor, trip.currency)}, Net ${formatSignedCurrency(b.netMinor, trip.currency)}`;
-      }),
-      '',
-      'Settlement:',
-      ...(summary.settlements.length === 0
-        ? ['All settled.']
-        : summary.settlements.map(
-            (s) =>
-              `- ${memberNameById.get(s.from) ?? s.from} → ${memberNameById.get(s.to) ?? s.to} ${formatCurrency(s.amountMinor, trip.currency)}`,
-          )),
-    ];
-    navigator.clipboard?.writeText(lines.join('\n'));
+    const text = buildShareableSummaryText({ trip, members, stops, summary });
+    navigator.clipboard?.writeText(text);
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2500);
     showToast('success', 'Summary copied to clipboard.');
@@ -395,6 +380,33 @@ export function SummaryTab({
           })}
         </div>
       </Card>
+
+      {stops.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <CardTitle>Journey</CardTitle>
+          </CardHeader>
+          <div className="divide-y divide-[var(--border)]">
+            {members.map((m) => {
+              const journey = formatMemberJourney(m, stops);
+              if (!journey) return null;
+              return (
+                <div
+                  key={m.id}
+                  className="px-5 py-2.5 flex items-center justify-between gap-3 bg-[var(--surface)]"
+                >
+                  <span className="text-[15px] font-medium text-[var(--ink)] truncate">
+                    {m.name}
+                  </span>
+                  <span className="text-[14px] font-medium text-[var(--muted)] shrink-0">
+                    {journey}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Category stacked bar with SVG hatch/dot/stripe patterns */}
       <Card>
