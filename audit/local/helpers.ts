@@ -120,7 +120,7 @@ export async function joinTripViaLinkUI(
 }
 
 export async function switchTab(page: Page, label: 'Route' | 'Expenses' | 'Balances' | 'People' | 'Summary') {
-  const navBtn = page.locator(`nav button:has-text("${label}")`).first();
+  const navBtn = page.locator(`nav button:has-text("${label}"):visible`).first();
   await navBtn.click();
   await page.waitForTimeout(150);
 }

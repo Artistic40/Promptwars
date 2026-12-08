@@ -540,3 +540,15 @@ Fixture A Settlement:
   Neha pays Aman 300
 Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), second=200 (4e09c612-d884-4dbb-8561-5e99e949b245)
 ```
+
+---
+
+## Post-Local-Test Fixes (`B1`–`B10`)
+
+### Step 1 (`B2`): `ExpenseFormModal` reset `useEffect` deps
+- Final deps array in `components/trip/ExpenseFormModal.tsx`: `}, [open, editingExpense?.id]);`
+- `npx tsx audit/local/check-b2.ts`:
+  ```text
+  B2 check: pollsObserved=2, title="Poll Survival Dinner", amount="1234.50"
+  PASS: Typed #exp-title and #exp-amount survived 10.5s of 4s SWR polling.
+  ```

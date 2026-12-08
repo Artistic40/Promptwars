@@ -180,7 +180,8 @@ export function ExpenseFormModal({
       setStayTo(trip.end_date);
       setPaymentMethod(null);
     }
-  }, [open, editingExpense, currentMember.id, members, trip.currency, trip.start_date, trip.end_date]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editingExpense?.id]);
 
   function handleDateChange(nextDate: string) {
     setExpenseDate(nextDate);
