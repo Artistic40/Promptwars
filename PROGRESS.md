@@ -631,3 +631,11 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - Playwright verification on the LAST member row (`#people`):
   - `390x844`: `{"viewport":"390x844","inViewport":true,"box":{"x":185,"y":681,"width":172,"height":146},"portalCheck":{"isDirectChildOfBody":true,"position":"fixed","zIndex":"1000"},"menuItemCount":3,"allClickable":true,"closedOnEsc":true}`
   - `1280x800`: `{"viewport":"1280x800","inViewport":true,"box":{"x":883,"y":601,"width":172,"height":146},"portalCheck":{"isDirectChildOfBody":true,"position":"fixed","zIndex":"1000"},"menuItemCount":3,"allClickable":true,"closedOnEsc":true}`
+
+## Follow-up Step 2: SCHEMA — `member_journey`
+- Created `supabase/migrations/20261208190000_member_journey.sql` adding nullable `board_stop_id` and `alight_stop_id` (`uuid NULL REFERENCES stops(id) ON DELETE SET NULL`) to `members`.
+- Applied against live Supabase via `DATABASE_URL`:
+  - `Migration applied: 20261208190000_member_journey.sql`
+  - `information_schema.columns`:
+    - `{"table_name":"members","column_name":"alight_stop_id","data_type":"uuid","is_nullable":"YES"}`
+    - `{"table_name":"members","column_name":"board_stop_id","data_type":"uuid","is_nullable":"YES"}`
