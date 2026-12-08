@@ -80,6 +80,18 @@ export interface ExpenseShareRow {
   is_override: boolean;
 }
 
+export interface ExpenseFlagRow {
+  id: string;
+  expense_id: string;
+  trip_id: string;
+  member_id: string;
+  note: string | null;
+  status: 'open' | 'resolved';
+  created_at: string;
+  resolved_by: string | null;
+  resolved_at: string | null;
+}
+
 export interface ExpenseRow {
   id: string;
   trip_id: string;
@@ -100,4 +112,5 @@ export interface ExpenseRow {
   updated_at: string;
   version: number;
   expense_shares?: ExpenseShareRow[];
+  expense_flags?: ExpenseFlagRow[];
 }

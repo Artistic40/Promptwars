@@ -12,7 +12,11 @@ import {
   Input,
   OverflowMenu,
   Select,
+  Textarea,
 } from '@/components/ui';
+import { formatMinor } from '@/lib/money';
+import { getCurrencySymbol } from '@/lib/client/format';
+import { sanitizeAmountInput } from '@/lib/client/expense-ux';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
 import { formatDateRange, formatDateShort } from '@/lib/client/format';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
@@ -51,6 +55,8 @@ export function PeopleTab({
   const [tripStart, setTripStart] = useState(trip.start_date);
   const [tripEnd, setTripEnd] = useState(trip.end_date);
   const [tripCurrency, setTripCurrency] = useState(trip.currency);
+  const [tripLargeLimit, setTripLargeLimit] = useState('');
+  const [tripPinnedNote, setTripPinnedNote] = useState('');
   const [tripSaving, setTripSaving] = useState(false);
 
   const [editingMember, setEditingMember] = useState<MemberRow | null>(null);
@@ -199,13 +205,31 @@ export function PeopleTab({
     setTripStart(trip.start_date);
     setTripEnd(trip.end_date);
     setTripCurrency(trip.currency);
+    setTripLargeLimit(
+      trip.large_expense_minor
+        ? formatMinor(Number(trip.large_expense_minor), trip.currency)
+        : '',
+    );
+    setTripPinnedNote(trip.pinned_note ?? '');
     setEditTripOpen(true);
+  }
+
+  function applyGroundRulesTemplate() {
+    const cur = hasExpenses ? trip.currency : tripCurrency;
+    const sym = getCurrencySymbol(cur);
+    const cleanedLimit = sanitizeAmountInput(tripLargeLimit);
+    const limitDisplay = cleanedLimit
+      ? `${sym}${Number(cleanedLimit).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-US')}`
+      : `${sym}1,000`;
+    const text = `Ground rules: log every expense the same day, cash too. Ask the group before spending over ${limitDisplay}. Drinks and personal items are paid separately. Settle within 2 days of the trip.`;
+    setTripPinnedNote(text.slice(0, 300));
   }
 
   async function handleSaveTrip(e: FormEvent) {
     e.preventDefault();
     setTripSaving(true);
     try {
+      const cleanedLimit = sanitizeAmountInput(tripLargeLimit);
       await apiFetch(
         `/api/trips/${trip.id}`,
         {
@@ -214,6 +238,8 @@ export function PeopleTab({
             name: tripName,
             start_date: tripStart,
             end_date: tripEnd,
+            large_expense_limit: cleanedLimit || null,
+            pinned_note: tripPinnedNote.trim() || null,
             ...(hasExpenses ? {} : { currency: tripCurrency }),
           }),
         },
@@ -504,6 +530,42 @@ export function PeopleTab({
             <option value="GBP">GBP (£)</option>
             <option value="JPY">JPY (¥)</option>
           </Select>
+          <Input
+            id="edit-trip-large-limit"
+            label={`Large-expense limit (${trip.currency}, optional)`}
+            placeholder="1000"
+            inputMode="decimal"
+            className="tabular-amount text-right"
+            value={tripLargeLimit}
+            onChange={(e) => setTripLargeLimit(e.target.value)}
+          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="edit-trip-pinned-note"
+                className="block text-[14px] font-medium text-[var(--muted)]"
+              >
+                Pinned note (optional)
+              </label>
+              <button
+                type="button"
+                onClick={applyGroundRulesTemplate}
+                className="text-[13px] font-medium text-[var(--ink)] underline cursor-pointer"
+              >
+                Use ground rules template
+              </button>
+            </div>
+            <Textarea
+              id="edit-trip-pinned-note"
+              maxLength={300}
+              placeholder="Trip ground rules or shared reminders"
+              value={tripPinnedNote}
+              onChange={(e) => setTripPinnedNote(e.target.value)}
+            />
+            <p className="text-[12px] text-[var(--muted)] text-right tabular-amount">
+              {tripPinnedNote.length}/300
+            </p>
+          </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setEditTripOpen(false)}>
               Cancel

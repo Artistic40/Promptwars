@@ -85,6 +85,7 @@ export async function POST(
       extra_minor: prepared.data.extra_minor ?? null,
       stay_from: prepared.data.stay_from ?? null,
       stay_to: prepared.data.stay_to ?? null,
+      payment_method: parsed.data.payment_method ?? null,
       created_by: auth.ctx.member.id,
       ...(requestId ? { request_id: requestId } : {}),
     })
@@ -126,6 +127,21 @@ export async function POST(
   if (sharesError) {
     await supabase.from('expenses').delete().eq('id', inserted.id);
     return jsonError(sharesError.message, 500);
+  }
+
+  if (
+    auth.ctx.trip.large_expense_minor &&
+    prepared.data.amount_minor >= Number(auth.ctx.trip.large_expense_minor)
+  ) {
+    await supabase
+      .from('trip_updates')
+      .insert({
+        trip_id: id,
+        member_id: auth.ctx.member.id,
+        kind: 'large_expense',
+        message: `${auth.ctx.member.name} logged Large expense "${parsed.data.title}"`,
+      })
+      .then(() => undefined);
   }
 
   return NextResponse.json(

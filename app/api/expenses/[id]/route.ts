@@ -85,6 +85,7 @@ export async function PATCH(
       extra_minor: prepared.data.extra_minor ?? null,
       stay_from: prepared.data.stay_from ?? null,
       stay_to: prepared.data.stay_to ?? null,
+      payment_method: parsed.data.payment_method ?? null,
       updated_at: new Date().toISOString(),
       version: parsed.data.version + 1,
     })

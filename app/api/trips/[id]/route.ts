@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { parseAmount } from '@/lib/money';
 import {
   jsonError,
   parseJsonBody,
@@ -37,7 +38,7 @@ export async function GET(
       .returns<StopRow[]>(),
     supabase
       .from('expenses')
-      .select('*, expense_shares(*)')
+      .select('*, expense_shares(*), expense_flags(*)')
       .eq('trip_id', id)
       .order('expense_date', { ascending: false })
       .order('created_at', { ascending: false })
@@ -119,13 +120,57 @@ export async function PATCH(
   if (parsed.data.currency !== undefined) {
     updates.currency = parsed.data.currency.toUpperCase();
   }
+  if (parsed.data.large_expense_limit !== undefined) {
+    if (
+      parsed.data.large_expense_limit === null ||
+      parsed.data.large_expense_limit.trim() === ''
+    ) {
+      updates.large_expense_minor = null;
+    } else {
+      try {
+        updates.large_expense_minor = parseAmount(
+          parsed.data.large_expense_limit.trim(),
+          updates.currency ?? trip.currency,
+        );
+      } catch (err) {
+        return jsonError(
+          err instanceof Error ? err.message : 'Invalid large-expense limit.',
+          400,
+        );
+      }
+    }
+  } else if (parsed.data.large_expense_minor !== undefined) {
+    updates.large_expense_minor = parsed.data.large_expense_minor;
+  }
+  if (parsed.data.pinned_note !== undefined) {
+    updates.pinned_note = parsed.data.pinned_note?.trim() || null;
+  }
 
-  const { data: updated, error } = await supabase
+  let { data: updated, error } = await supabase
     .from('trips')
     .update(updates)
     .eq('id', id)
     .select('*')
     .single<TripRow>();
+
+  // Gracefully retry without pinned_note if column doesn't exist in older DB
+  if (error && error.message.includes('pinned_note')) {
+    const { pinned_note: _ignored, ...fallbackUpdates } = updates;
+    void _ignored;
+    if (Object.keys(fallbackUpdates).length > 0) {
+      const retry = await supabase
+        .from('trips')
+        .update(fallbackUpdates)
+        .eq('id', id)
+        .select('*')
+        .single<TripRow>();
+      updated = retry.data;
+      error = retry.error;
+    } else {
+      updated = { ...trip, pinned_note: updates.pinned_note ?? null };
+      error = null;
+    }
+  }
 
   if (error || !updated) {
     return jsonError(error?.message ?? 'Failed to update trip.', 500);

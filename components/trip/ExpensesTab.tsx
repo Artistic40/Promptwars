@@ -21,6 +21,7 @@ import {
   ConfirmSheet,
   DayHeader,
   EmptyState,
+  Input,
 } from '@/components/ui';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '@/lib/money';
 import { apiFetch, type SummaryPayload } from '@/lib/client/api';
@@ -64,6 +65,62 @@ export function ExpensesTab({
   const [confirmDeleteExpense, setConfirmDeleteExpense] =
     useState<ExpenseRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [queryOpen, setQueryOpen] = useState(false);
+  const [queryNote, setQueryNote] = useState('');
+  const [querySaving, setQuerySaving] = useState(false);
+  const [resolvingFlagId, setResolvingFlagId] = useState<string | null>(null);
+
+  async function handleSubmitQuery() {
+    if (!detailExpense) return;
+    setQuerySaving(true);
+    try {
+      await apiFetch(
+        `/api/expenses/${detailExpense.id}/flag`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ note: queryNote.trim() || null }),
+        },
+        memberId,
+      );
+      setQueryOpen(false);
+      setQueryNote('');
+      await onRefresh();
+      setDetailExpense(null);
+      showToast('success', 'Query posted.');
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not post query.',
+      );
+    } finally {
+      setQuerySaving(false);
+    }
+  }
+
+  async function handleResolveFlag(expenseId: string, flagId: string) {
+    setResolvingFlagId(flagId);
+    try {
+      await apiFetch(
+        `/api/expenses/${expenseId}/flag`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ flagId }),
+        },
+        memberId,
+      );
+      await onRefresh();
+      setDetailExpense(null);
+      showToast('success', 'Query resolved.');
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Could not resolve query.',
+      );
+    } finally {
+      setResolvingFlagId(null);
+    }
+  }
 
   const memberById = useMemo(
     () => new Map(members.map((m) => [m.id, m])),
@@ -205,6 +262,14 @@ export function ExpensesTab({
                             </div>
                             <p className="text-[14px] font-medium text-[var(--muted)]">
                               {payer?.name ?? 'Member'} paid
+                              {trip.large_expense_minor &&
+                              Number(exp.amount_minor) >= Number(trip.large_expense_minor)
+                                ? ' · Large'
+                                : ''}
+                              {(exp.expense_flags ?? [])
+                                .filter((f) => f.status === 'open')
+                                .map((f) => ` · Queried by ${memberById.get(f.member_id)?.name ?? 'Member'}`)
+                                .join('')}
                             </p>
                           </div>
                         </div>
@@ -277,6 +342,12 @@ export function ExpensesTab({
                 </p>
                 <p className="text-[16px] text-[var(--ink)]">
                   Paid by {memberById.get(detailExpense.paid_by)?.name ?? 'Member'}
+                  {detailExpense.payment_method ? (
+                    <span className="text-[14px] text-[var(--muted)]">
+                      {' '}
+                      · Paid via {detailExpense.payment_method.toUpperCase()}
+                    </span>
+                  ) : null}
                 </p>
               </div>
               <AmountText
@@ -369,6 +440,95 @@ export function ExpensesTab({
                 })}
               </div>
             </div>
+
+            {/* Queries */}
+            {((detailExpense.expense_flags ?? []).length > 0 ||
+              detailExpense.paid_by !== currentMember.id) && (
+              <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[14px] font-medium text-[var(--muted)]">Queries</p>
+                  {detailExpense.paid_by !== currentMember.id &&
+                    !(detailExpense.expense_flags ?? []).some(
+                      (f) => f.member_id === currentMember.id && f.status === 'open',
+                    ) && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setQueryNote('');
+                          setQueryOpen((v) => !v);
+                        }}
+                      >
+                        Query
+                      </Button>
+                    )}
+                </div>
+
+                {queryOpen && (
+                  <div className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
+                    <Input
+                      id="expense-query-note"
+                      label="Note (optional, max 140 chars)"
+                      maxLength={140}
+                      placeholder="Double-check the bill total?"
+                      value={queryNote}
+                      onChange={(e) => setQueryNote(e.target.value)}
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setQueryOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        loading={querySaving}
+                        onClick={handleSubmitQuery}
+                      >
+                        Submit query
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {(detailExpense.expense_flags ?? []).map((flag) => {
+                  const who = memberById.get(flag.member_id)?.name ?? 'Member';
+                  const canResolve =
+                    flag.status === 'open' &&
+                    (currentMember.role === 'admin' ||
+                      detailExpense.paid_by === currentMember.id);
+                  return (
+                    <div
+                      key={flag.id}
+                      className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-medium text-[var(--ink)]">
+                          {flag.status === 'open'
+                            ? `Queried by ${who}`
+                            : `Resolved (${who})`}
+                        </p>
+                        {flag.note && (
+                          <p className="text-[13px] text-[var(--muted)]">{flag.note}</p>
+                        )}
+                      </div>
+                      {canResolve && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={resolvingFlagId === flag.id}
+                          onClick={() => handleResolveFlag(detailExpense.id, flag.id)}
+                        >
+                          Resolve
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {!isClosed && (
               <div className="flex justify-end gap-2 pt-2">

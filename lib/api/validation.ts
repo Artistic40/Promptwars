@@ -48,13 +48,19 @@ export const patchTripSchema = z
     start_date: isoDateSchema.optional(),
     end_date: isoDateSchema.optional(),
     currency: z.string().trim().min(1).max(10).optional(),
+    large_expense_limit: z.string().nullable().optional(),
+    large_expense_minor: z.number().int().positive().nullable().optional(),
+    pinned_note: z.string().trim().max(300).nullable().optional(),
   })
   .refine(
     (data) =>
       data.name !== undefined ||
       data.start_date !== undefined ||
       data.end_date !== undefined ||
-      data.currency !== undefined,
+      data.currency !== undefined ||
+      data.large_expense_limit !== undefined ||
+      data.large_expense_minor !== undefined ||
+      data.pinned_note !== undefined,
     { message: 'At least one field must be provided.' },
   )
   .refine(
@@ -153,6 +159,7 @@ export const expenseInputSchema = z.object({
   extra_minor: z.number().int().optional(),
   stay_from: isoDateSchema.optional(),
   stay_to: isoDateSchema.optional(),
+  payment_method: z.enum(['cash', 'upi', 'card', 'other']).nullable().optional(),
   override: z.boolean().optional().default(false),
   requestId: z.string().trim().min(1).max(128).optional(),
 });
@@ -185,6 +192,14 @@ export const createPaymentSchema = z
 
 export const patchPaymentSchema = z.object({
   status: z.enum(['confirmed', 'rejected']),
+});
+
+export const createFlagSchema = z.object({
+  note: z.string().trim().max(140, 'Note must be 140 characters or fewer').nullable().optional(),
+});
+
+export const resolveFlagSchema = z.object({
+  flagId: z.string().uuid('flagId must be a valid UUID'),
 });
 
 export const patchExpenseSchema = expenseInputSchema.extend({

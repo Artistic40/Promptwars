@@ -30,7 +30,7 @@ import {
 } from '@/lib/client/expense-ux';
 import { formatCurrency, formatDateShort } from '@/lib/client/format';
 import { todayLocal } from '@/lib/time';
-import type { ExpenseRow, MemberRow, TripRow } from '@/lib/api/types';
+import type { ExpenseRow, MemberRow, PaymentMethod, TripRow } from '@/lib/api/types';
 
 interface ItemDraft {
   name: string;
@@ -84,15 +84,18 @@ export function ExpenseFormModal({
   const [extraStr, setExtraStr] = useState('');
   const [stayFrom, setStayFrom] = useState(trip.start_date);
   const [stayTo, setStayTo] = useState(trip.end_date);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   const [requestId, setRequestId] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
+  const [largeLimitWarning, setLargeLimitWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
     setDuplicateWarning(false);
+    setLargeLimitWarning(false);
     setRequestId(
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
@@ -116,6 +119,7 @@ export function ExpenseFormModal({
       );
       setStayFrom(editingExpense.stay_from ?? trip.start_date);
       setStayTo(editingExpense.stay_to ?? trip.end_date);
+      setPaymentMethod(editingExpense.payment_method ?? null);
       setIsFixed(editingExpense.is_fixed);
 
       const shares = editingExpense.expense_shares ?? [];
@@ -174,6 +178,7 @@ export function ExpenseFormModal({
       setExtraStr('');
       setStayFrom(trip.start_date);
       setStayTo(trip.end_date);
+      setPaymentMethod(null);
     }
   }, [open, editingExpense, currentMember.id, members, trip.currency, trip.start_date, trip.end_date]);
 
@@ -329,7 +334,7 @@ export function ExpenseFormModal({
     }
   }, [splitType, stayFrom, stayTo, members, parsedTotalMinor]);
 
-  async function submitExpense(ignoreDuplicate: boolean) {
+  async function submitExpense(ignoreDuplicate: boolean, ignoreLarge: boolean = false) {
     setError(null);
 
     if (splitType === 'itemised') {
@@ -384,6 +389,15 @@ export function ExpenseFormModal({
       )
     ) {
       setDuplicateWarning(true);
+      return;
+    }
+
+    if (
+      !ignoreLarge &&
+      trip.large_expense_minor &&
+      effectiveTotalMinor >= Number(trip.large_expense_minor)
+    ) {
+      setLargeLimitWarning(true);
       return;
     }
 
@@ -447,6 +461,7 @@ export function ExpenseFormModal({
         extra: splitType === 'itemised' ? extraPayload : undefined,
         stay_from: splitType === 'nights' ? stayFrom : undefined,
         stay_to: splitType === 'nights' ? stayTo : undefined,
+        payment_method: paymentMethod,
         override: hasOverride,
         ...(editingExpense
           ? { version: editingExpense.version }
@@ -574,6 +589,33 @@ export function ExpenseFormModal({
             </option>
           ))}
         </Select>
+
+        {/* Paid via (optional) */}
+        <div className="space-y-1">
+          <span className="block text-[14px] font-medium text-[var(--muted)]">
+            Paid via (optional)
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'cash', label: 'Cash' },
+                { id: 'upi', label: 'UPI' },
+                { id: 'card', label: 'Card' },
+                { id: 'other', label: 'Other' },
+              ] as const
+            ).map((pm) => (
+              <Chip
+                key={pm.id}
+                active={paymentMethod === pm.id}
+                onClick={() =>
+                  setPaymentMethod((prev) => (prev === pm.id ? null : pm.id))
+                }
+              >
+                {pm.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
 
         <label className="flex items-center gap-2 min-h-[44px] text-[16px] text-[var(--ink)] cursor-pointer">
           <input
@@ -971,9 +1013,26 @@ export function ExpenseFormModal({
               type="button"
               size="sm"
               loading={saving}
-              onClick={() => submitExpense(true)}
+              onClick={() => submitExpense(true, false)}
             >
               Add anyway
+            </Button>
+          </div>
+        )}
+
+        {largeLimitWarning && trip.large_expense_minor && (
+          <div className="rounded-[var(--radius-inner)] border border-[var(--border-strong)] bg-[var(--elevated)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[14px] font-medium text-[var(--ink)]">
+              This is above the group&apos;s{' '}
+              {formatCurrency(Number(trip.large_expense_minor), trip.currency)} limit. Post anyway?
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              loading={saving}
+              onClick={() => submitExpense(true, true)}
+            >
+              Post anyway
             </Button>
           </div>
         )}
