@@ -327,4 +327,47 @@ Idempotency check PASSED: first=201 (d7f31f45-b16b-4f3b-8dd5-5a104d67d8ab), seco
   - **Settlement plan interactive only on Balances:** Confirmed full cards on Balances and compact non-interactive list on Summary.
   - **Close trip & Reopen flow:** Confirmed `Close trip` opens confirm sheet (`"No more expenses can be added. Settlements lock."`), closing switches header badge to `Closed` and removes Add expense FAB, and `Reopen` restores `Active` badge and Add expense FAB.
 
+---
+
+## Audit Fixes (Batches 1–4)
+
+### Commits
+- **Batch 1 (`cb23a34`):** `Fix: closed-trip guards and currency scaling` — added `requireOpenTrip` (409) to `POST /api/join` and `PATCH /api/trips/[id]`, replaced `/ 100` in `ExpenseFormModal.tsx` with `formatMinor`, replaced `/ 100` in `SummaryTab.tsx` with `10 ** getCurrencyDecimals(trip.currency)`, added INR & JPY round-trip tests.
+- **Batch 2 (`c6a1e67`):** `Fix: mobile layout, tap targets, contrast` — sticky Add Expense footer, `pb-24` on Expenses list, top-anchored mobile toast with pointer-events passthrough, `>=44px` mobile tap targets, and `>4.5:1` error banner contrast.
+- **Batch 3 (`45dcb7f`):** `Feat: stop times and edit trip` — planned arrival/departure `datetime-local` inputs & card display in `RouteTab.tsx`, admin-only `Edit trip` sheet in `PeopleTab.tsx` with currency lock when expenses exist.
+
+### Verification Evidence (Batch 4)
+
+#### `npx tsx audit/run-all.ts`
+- `audit/math-audit.ts`: `Total random cases compared: 2000`, `Mismatches count: 0`, `Settlement invariant failures: 0`.
+- `audit/api-audit.ts`: **65 PASSED, 1 FAILED** (F2 `POST /api/join` on closed trip -> `409` and F6 `PATCH /api/trips/[id]` on closed trip -> `409` both **PASS**; only remaining failure is the intentionally un-rate-limited `POST /api/demo` test).
+- `audit/spec-audit.ts`: **18/18 passed**.
+
+#### `npm test` & `npm run build`
+```text
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+
+✓ Compiled successfully in 1670ms
+  Finished TypeScript in 15.2s ...
+  ✓ Generating static pages using 11 workers (9/9) in 956ms
+```
+
+#### `npx tsx scripts/smoke-test.ts`
+```text
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (a1939113-992a-4a81-86a9-5afac9badfb6), second=200 (a1939113-992a-4a81-86a9-5afac9badfb6)
+```
+
+#### Browser Verification (`390x844` & `1280x800`) — Fixes F1, F3, F4, F5, F9, F10 Confirmed
+- **0 console errors** and **0 failed network requests (`>=400`)** across 50 captured requests.
+- **F3 (FAB clearance):** Last expense card `bottom = 424.67px`, FAB `top = 509.33px` (`84.67px` clearance gap, zero overlap).
+- **F4 (Toast vs FAB):** Toast at top (`y = 12px`, `bottom = 73.33px`), `436px` above FAB (`top = 509.33px`).
+- **F5 (Sticky Save button):** `Cancel` and `Save expense` buttons visible without scrolling (`bottom = 620.67px` on mobile, `747.33px` on 1280x800).
+- **F10 (44px mobile tap targets):** Leg pills (`44px`), `+` buttons (`44x44px`), category filter chips (`44px`), split toggles (`44px`), People date-range buttons (`44px`) all `>=44px`.
+- **Stop times & Edit trip:** Stop cards show arrival/departure times, edit sheet has `datetime-local` inputs, and Admin `Edit trip` sheet opens with currency disabled and lock notice when expenses exist.
+
 
