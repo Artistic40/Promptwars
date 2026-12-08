@@ -622,3 +622,12 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - **Scenario 3**: 6/6 PASS, `httpErrors: []`, `consoleErrors: []`, `pageErrors: []`, `raceDay5Status=400`, `FixtureA nets Aman=490000, Riya=-170000, Karan=-290000, Neha=-30000`.
   - **Scenario 5**: 7/7 PASS, `http5xx: []`, `consoleErrors: []`, `pageErrors: []`, `halfSaved=0`, `wasWipedDuringClose=false`, `explainsClosed=true` (`"Trip is closed. Reopen the trip to make changes."`), `closedPaymentPostStatus=201`, `advanceBtnVisibleWhileClosed=true`, `wipedBySwrDuringFill=false`.
 - `audit/local/cleanup.ts`: `Deleted LT- trips count: 3`.
+
+## Follow-up Step 1: DROPDOWN CLIPPED — Portal `OverflowMenu`
+- Updated `components/ui/OverflowMenu.tsx` to portal `role="menu"` into `document.body` with `position: fixed`, `zIndex: 1000`, `getBoundingClientRect()` positioning, automatic flip-upward when space below < menu height, and close listeners for outside `mousedown`, `Escape`, `scroll` (capture), and `resize`.
+- All `OverflowMenu` usages in the codebase:
+  - `components/trip/PeopleTab.tsx` (member row actions)
+  - `components/trip/RouteTab.tsx` (stop row actions)
+- Playwright verification on the LAST member row (`#people`):
+  - `390x844`: `{"viewport":"390x844","inViewport":true,"box":{"x":185,"y":681,"width":172,"height":146},"portalCheck":{"isDirectChildOfBody":true,"position":"fixed","zIndex":"1000"},"menuItemCount":3,"allClickable":true,"closedOnEsc":true}`
+  - `1280x800`: `{"viewport":"1280x800","inViewport":true,"box":{"x":883,"y":601,"width":172,"height":146},"portalCheck":{"isDirectChildOfBody":true,"position":"fixed","zIndex":"1000"},"menuItemCount":3,"allClickable":true,"closedOnEsc":true}`
