@@ -43,7 +43,6 @@ export function PeopleTab({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Edit trip sheet (admin only)
   const [editTripOpen, setEditTripOpen] = useState(false);
   const [tripName, setTripName] = useState(trip.name);
   const [tripStart, setTripStart] = useState(trip.start_date);
@@ -56,7 +55,6 @@ export function PeopleTab({
   const [leftOn, setLeftOn] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Mark as left sheet
   const [leavingMember, setLeavingMember] = useState<MemberRow | null>(null);
   const [leaveDate, setLeaveDate] = useState(trip.end_date);
   const [leavingSaving, setLeavingSaving] = useState(false);
@@ -184,8 +182,8 @@ export function PeopleTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
-        <h2 className="font-serif text-xl text-[var(--text)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <h2 className="text-[20px] font-bold text-[var(--ink)]">
           People ({members.length})
         </h2>
         <div className="flex items-center gap-2">
@@ -195,14 +193,14 @@ export function PeopleTab({
             </Button>
           )}
           <Button size="sm" onClick={() => setInviteOpen(true)}>
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
             Invite
           </Button>
         </div>
       </div>
 
       {/* Members list */}
-      <Card>
+      <Card className="overflow-hidden">
         <div className="divide-y divide-[var(--border)]">
           {members.map((member) => {
             const netMinor = summary?.balances[member.id]?.netMinor ?? 0;
@@ -210,17 +208,20 @@ export function PeopleTab({
               member.joined_on,
               member.left_on ?? trip.end_date,
             );
+            const isOwed = netMinor > 0;
 
             return (
               <div
                 key={member.id}
-                className="px-4 py-3 flex items-center justify-between gap-2"
+                className={`px-4 py-3 flex items-center justify-between gap-2 ${
+                  isOwed ? 'bg-[var(--green)]' : 'bg-[var(--surface)]'
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar name={member.name} seed={member.id} size="sm" />
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-medium text-[var(--text)] truncate">
+                      <span className="text-[16px] font-bold text-[var(--ink)] truncate">
                         {member.name}
                       </span>
                       {member.role === 'admin' && (
@@ -234,13 +235,13 @@ export function PeopleTab({
                       <button
                         type="button"
                         onClick={() => openEditDates(member)}
-                        className="min-h-[44px] inline-flex items-center font-money text-xs text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center tabular-amount text-[14px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer rounded-[var(--radius-pill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
                       >
                         {stayWindow}
                         {member.left_on ? ` · Left ${formatDateShort(member.left_on)}` : ''}
                       </button>
                     ) : (
-                      <p className="font-money text-xs text-[var(--muted)]">
+                      <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
                         {stayWindow}
                         {member.left_on ? ` · Left ${formatDateShort(member.left_on)}` : ''}
                       </p>
@@ -254,7 +255,7 @@ export function PeopleTab({
                     currency={trip.currency}
                     signed
                     colored
-                    className="text-sm font-bold"
+                    className="text-[16px]"
                   />
                   {isAdmin && !isClosed && (
                     <OverflowMenu
@@ -350,9 +351,9 @@ export function PeopleTab({
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
-          <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-4 space-y-1">
-            <p className="text-xs text-[var(--muted)]">Join code</p>
-            <p className="font-money text-2xl font-bold tracking-widest text-[var(--text)]">
+          <div className="rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--blue)] p-4 space-y-1">
+            <p className="text-[14px] font-medium text-[var(--muted)]">Join code</p>
+            <p className="tabular-amount text-[28px] font-bold tracking-widest text-[var(--ink)]">
               {trip.join_code}
             </p>
           </div>
@@ -363,7 +364,7 @@ export function PeopleTab({
             <button
               type="button"
               onClick={copyCode}
-              className="w-full min-h-[44px] text-center text-sm text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              className="w-full min-h-[44px] text-center text-[14px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer rounded-[var(--radius-pill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
             >
               {copiedCode ? 'Code copied' : 'Copy code'}
             </button>

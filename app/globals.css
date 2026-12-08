@@ -1,31 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0F1218;
-  --surface: #171C25;
-  --border: #252B36;
-  --text: #ECE8DF;
-  --muted: #A3A9B5;
-  --accent: #F2B134;
-  --accent-ink: #0F1218;
-  --teal: #3FB8AF;
-  --red: #E5594F;
-  --radius: 8px;
+  --bg: #F6F5FA;
+  --surface: #FFFFFF;
+  --border: #E3E5EC;
+  --blue: #D8DFE9;
+  --green: #CFDECA;
+  --yellow: #EFF0A3;
+  --ink: #212121;
+  --muted: #525866;
+  --positive-text: #144D29;
+  --negative-text: #A11D16;
+
+  --chart-1: #212121;
+  --chart-2: #8C9AB3;
+  --chart-3: #8FB08A;
+  --chart-4: #C9CA4A;
+  --chart-5: #5A6070;
+
+  --radius-card: 24px;
+  --radius-inner: 16px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
 }
 
 @theme inline {
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), Georgia, serif;
-  --font-mono: var(--font-anonymous-pro), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background-color: var(--bg);
-  color: var(--text);
+  color: var(--ink);
+  font-family: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
 }
 
-.font-money {
-  font-family: var(--font-anonymous-pro), ui-monospace, monospace;
+.tabular-amount {
   font-variant-numeric: tabular-nums;
 }
 

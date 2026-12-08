@@ -17,12 +17,14 @@ import type { MemberRow, TripRow } from '@/lib/api/types';
 
 export function BalancesTab({
   trip,
+  currentMember,
   members,
   summary,
   summaryError,
   onRetry,
 }: {
   trip: TripRow;
+  currentMember: MemberRow;
   members: MemberRow[];
   summary: SummaryPayload | undefined;
   summaryError: unknown;
@@ -47,7 +49,7 @@ export function BalancesTab({
     return (
       <Card>
         <CardContent className="py-6 space-y-3">
-          <p className="text-sm text-[var(--red)]">
+          <p className="text-[16px] text-[var(--negative-text)]">
             Could not load live balances. Retry in a moment.
           </p>
           <Button size="sm" onClick={onRetry}>
@@ -67,12 +69,39 @@ export function BalancesTab({
     );
   }
 
+  const myBalance = summary.balances[currentMember.id] ?? {
+    memberId: currentMember.id,
+    paidMinor: 0,
+    consumedMinor: 0,
+    netMinor: 0,
+  };
+
   return (
     <div className="space-y-6">
-      {/* Member rows with diverging bar */}
+      {/* Top --yellow card: current user's net */}
+      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--yellow)] p-5 flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-[14px] font-medium text-[var(--muted)]">
+            Your net balance ({currentMember.name})
+          </p>
+          <p className="text-[14px] font-medium text-[var(--ink)] tabular-amount">
+            Paid {formatCurrency(myBalance.paidMinor, trip.currency)} · Share{' '}
+            {formatCurrency(myBalance.consumedMinor, trip.currency)}
+          </p>
+        </div>
+        <AmountText
+          amountMinor={myBalance.netMinor}
+          currency={trip.currency}
+          signed
+          colored
+          className="text-[28px]"
+        />
+      </div>
+
+      {/* Member rows with --green tint when owed money */}
       <div className="space-y-2">
-        <h2 className="font-serif text-xl text-[var(--text)]">Balances</h2>
-        <Card>
+        <h2 className="text-[20px] font-bold text-[var(--ink)]">Balances</h2>
+        <Card className="overflow-hidden">
           <div className="divide-y divide-[var(--border)]">
             {members.map((member) => {
               const b = summary.balances[member.id] ?? {
@@ -85,19 +114,27 @@ export function BalancesTab({
                 100,
                 Math.round((Math.abs(b.netMinor) / maxAbsNet) * 100),
               );
+              const isOwed = b.netMinor > 0;
 
               return (
-                <div key={member.id} className="px-4 py-3 space-y-2">
+                <div
+                  key={member.id}
+                  className={`px-5 py-3.5 space-y-2.5 ${
+                    isOwed ? 'bg-[var(--green)]' : 'bg-[var(--surface)]'
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar name={member.name} seed={member.id} size="sm" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text)] truncate">
+                        <p className="text-[16px] font-bold text-[var(--ink)] truncate">
                           {member.name}
                         </p>
-                        <p className="font-money text-xs text-[var(--muted)]">
-                          Paid {formatCurrency(b.paidMinor, trip.currency)} · Share{' '}
-                          {formatCurrency(b.consumedMinor, trip.currency)}
+                        <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
+                          Paid {formatCurrency(b.paidMinor, trip.currency)} ·{' '}
+                          <span className="whitespace-nowrap">
+                            Share {formatCurrency(b.consumedMinor, trip.currency)}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -107,25 +144,25 @@ export function BalancesTab({
                       currency={trip.currency}
                       signed
                       colored
-                      className="text-lg font-bold shrink-0"
+                      className="text-[20px] shrink-0"
                     />
                   </div>
 
-                  {/* Thin diverging bar centred on zero */}
-                  <div className="relative h-1.5 w-full rounded-full bg-[var(--bg)] overflow-hidden flex">
+                  {/* Thin rounded diverging bar centred on zero */}
+                  <div className="relative h-2 w-full rounded-[var(--radius-pill)] bg-[var(--bg)] overflow-hidden flex border border-[var(--border)]">
                     <div className="w-1/2 flex justify-end">
                       {b.netMinor < 0 && (
                         <div
-                          className="h-full bg-[var(--red)] rounded-l-full"
+                          className="h-full bg-[var(--negative-text)] rounded-l-[var(--radius-pill)]"
                           style={{ width: `${pct}%` }}
                         />
                       )}
                     </div>
-                    <div className="w-px h-full bg-[var(--border)] shrink-0" />
+                    <div className="w-px h-full bg-[var(--ink)]/25 shrink-0" />
                     <div className="w-1/2 flex justify-start">
                       {b.netMinor > 0 && (
                         <div
-                          className="h-full bg-[var(--teal)] rounded-r-full"
+                          className="h-full bg-[var(--positive-text)] rounded-r-[var(--radius-pill)]"
                           style={{ width: `${pct}%` }}
                         />
                       )}
@@ -141,17 +178,17 @@ export function BalancesTab({
       {/* Settlement plan */}
       <div className="space-y-2">
         <div className="space-y-0.5">
-          <h2 className="font-serif text-xl text-[var(--text)]">
+          <h2 className="text-[20px] font-bold text-[var(--ink)]">
             Settlement plan
           </h2>
-          <p className="text-xs text-[var(--muted)]">
+          <p className="text-[14px] font-medium text-[var(--muted)]">
             Fewest transfers to settle everyone
           </p>
         </div>
 
         {summary.settlements.length === 0 ? (
           <EmptyState
-            title="All settled"
+            title="All settled."
             description="No transfers are needed right now."
           />
         ) : (

@@ -21,14 +21,14 @@ export function AmountText({
 
   const colorClass = colored
     ? amountMinor > 0
-      ? 'text-[var(--teal)]'
+      ? 'text-[var(--positive-text)]'
       : amountMinor < 0
-        ? 'text-[var(--red)]'
+        ? 'text-[var(--negative-text)]'
         : 'text-[var(--muted)]'
-    : 'text-[var(--text)]';
+    : 'text-[var(--ink)]';
 
   return (
-    <span className={`font-money text-right ${colorClass} ${className}`}>
+    <span className={`tabular-amount font-bold text-right ${colorClass} ${className}`}>
       {formatted}
     </span>
   );

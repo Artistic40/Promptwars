@@ -1,11 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Card, CardContent } from './Card';
 
 interface EmptyStateProps {
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }
 
@@ -15,12 +14,12 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <Card>
-      <CardContent className="py-8 text-left space-y-2">
-        <p className="text-sm font-semibold text-[var(--text)]">{title}</p>
-        <p className="text-sm text-[var(--muted)] max-w-md">{description}</p>
-        {action && <div className="pt-2">{action}</div>}
-      </CardContent>
-    </Card>
+    <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--ink)]/35 bg-[var(--surface)] p-6 text-left space-y-2">
+      <p className="text-[16px] font-medium text-[var(--ink)]">{title}</p>
+      {description && (
+        <p className="text-[14px] text-[var(--muted)] max-w-md">{description}</p>
+      )}
+      {action && <div className="pt-2">{action}</div>}
+    </div>
   );
 }

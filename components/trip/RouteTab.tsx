@@ -82,14 +82,12 @@ export function RouteTab({
   const [modePickerStop, setModePickerStop] = useState<StopRow | null>(null);
   const [busyStopId, setBusyStopId] = useState<string | null>(null);
 
-  // Add stop sheet
   const [addAfterStop, setAddAfterStop] = useState<StopRow | null>(null);
   const [newName, setNewName] = useState('');
   const [newStay, setNewStay] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [addLoading, setAddLoading] = useState(false);
 
-  // Edit stop sheet
   const [editingStop, setEditingStop] = useState<StopRow | null>(null);
   const [editName, setEditName] = useState('');
   const [editArrive, setEditArrive] = useState('');
@@ -98,7 +96,6 @@ export function RouteTab({
   const [editNotes, setEditNotes] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
-  // Confirm delete sheet
   const [deletingStop, setDeletingStop] = useState<StopRow | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -147,7 +144,9 @@ export function RouteTab({
       }
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not update travel mode. Reload and try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not update travel mode. Reload and try again.',
       );
     } finally {
       setBusyStopId(null);
@@ -221,7 +220,9 @@ export function RouteTab({
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not add stop. Check the name and try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not add stop. Check the name and try again.',
       );
     } finally {
       setAddLoading(false);
@@ -276,9 +277,9 @@ export function RouteTab({
 
   if (stops.length === 0) {
     return (
-      <div className="py-10 flex items-center gap-3 px-4 rounded-[var(--radius)] border border-dashed border-[var(--border)]">
+      <div className="py-10 flex items-center gap-3 px-5 rounded-[var(--radius-card)] border border-dashed border-[var(--ink)]/35 bg-[var(--surface)]">
         <span className="h-6 w-6 rounded-full border border-dashed border-[var(--muted)] shrink-0" />
-        <span className="text-sm text-[var(--muted)]">Add your first stop</span>
+        <span className="text-[16px] text-[var(--muted)]">Add your first stop</span>
       </div>
     );
   }
@@ -288,9 +289,9 @@ export function RouteTab({
 
   return (
     <div className="space-y-4">
-      {/* Sticky summary line */}
-      <div className="sticky top-[68px] sm:top-[116px] z-20 bg-[var(--bg)] py-2 border-b border-[var(--border)] flex items-center justify-between">
-        <p className="font-money text-xs text-[var(--muted)]">
+      {/* Sticky summary line on plain --surface */}
+      <div className="sticky top-[80px] sm:top-[132px] z-20 rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 flex items-center justify-between">
+        <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
           {stops.length} stops · {travelHours}h travel · {tripDays}{' '}
           {tripDays === 1 ? 'day' : 'days'}
         </p>
@@ -349,27 +350,26 @@ export function RouteTab({
                 ];
 
                 return (
-                  <div key={stop.id} className="relative pl-10">
-                    {/* Vertical connector line */}
+                  <div key={stop.id} className="relative pl-11">
                     {!isLast && (
                       <div
-                        className="absolute left-[15px] top-6 bottom-0 w-px bg-[var(--border)]"
+                        className="absolute left-[17px] top-7 bottom-0 w-px bg-[var(--border)]"
                         aria-hidden="true"
                       />
                     )}
                     {!isFirst && (
                       <div
-                        className="absolute left-[15px] top-0 h-5 w-px bg-[var(--border)]"
+                        className="absolute left-[17px] top-0 h-5 w-px bg-[var(--border)]"
                         aria-hidden="true"
                       />
                     )}
 
                     {/* Stop node */}
                     <div
-                      className={`absolute flex items-center justify-center rounded-full font-money font-bold ${
+                      className={`absolute flex items-center justify-center rounded-[var(--radius-pill)] tabular-amount font-bold text-[14px] ${
                         isLast
-                          ? 'left-[2px] top-3 h-7 w-7 bg-[var(--accent)] text-[var(--accent-ink)] text-xs'
-                          : 'left-[4px] top-3.5 h-6 w-6 bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-[11px]'
+                          ? 'left-[1px] top-3 h-8 w-8 bg-[var(--yellow)] text-[var(--ink)] border border-[var(--ink)]'
+                          : 'left-[3px] top-3.5 h-7 w-7 bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)]'
                       }`}
                       aria-hidden="true"
                     >
@@ -377,18 +377,18 @@ export function RouteTab({
                     </div>
 
                     {/* Stop card */}
-                    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-0.5">
-                        <h3 className="font-serif text-xl leading-snug text-[var(--text)] truncate">
+                    <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="text-[20px] font-bold leading-snug text-[var(--ink)] truncate">
                           {stop.name}
                         </h3>
                         {stop.notes && (
-                          <p className="text-xs text-[var(--muted)] truncate">
+                          <p className="text-[16px] text-[var(--muted)] truncate">
                             {stop.notes}
                           </p>
                         )}
                         {(arriveLabel || departLabel || stayLabel) && (
-                          <p className="font-money text-[11px] text-[var(--muted)]">
+                          <p className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
                             {arriveLabel ? `Arr ${arriveLabel}` : ''}
                             {arriveLabel && departLabel ? ' · ' : ''}
                             {departLabel ? `Dep ${departLabel}` : ''}
@@ -406,7 +406,7 @@ export function RouteTab({
                       )}
                     </div>
 
-                    {/* Leg pill + "+" node on connector */}
+                    {/* Leg pill + "+" node */}
                     {!isLast && (
                       <div className="py-2.5 flex items-center gap-2">
                         <LegPill
@@ -420,9 +420,9 @@ export function RouteTab({
                             type="button"
                             onClick={() => setAddAfterStop(stop)}
                             aria-label={`Add stop after ${stop.name}`}
-                            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
                           >
-                            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            <Plus className="h-4 w-4" strokeWidth={1.75} />
                           </button>
                         )}
                       </div>
@@ -453,13 +453,13 @@ export function RouteTab({
                 onClick={() =>
                   modePickerStop && handleModeChange(modePickerStop, opt.value)
                 }
-                className={`min-h-[44px] flex items-center gap-2 rounded-[var(--radius)] border px-3 text-sm font-medium cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-2 rounded-[var(--radius-pill)] border px-4 text-[14px] font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   active
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--muted)]'
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--ink)]'
                 }`}
               >
-                <Icon className="h-4 w-4" strokeWidth={1.5} />
+                <Icon className="h-4 w-4" strokeWidth={1.75} />
                 {opt.label}
               </button>
             );

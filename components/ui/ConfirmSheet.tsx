@@ -30,7 +30,7 @@ export function ConfirmSheet({
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        <p className="text-sm text-[var(--muted)]">{message}</p>
+        <p className="text-[16px] text-[var(--muted)]">{message}</p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={loading}>
             Cancel

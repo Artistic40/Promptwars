@@ -44,7 +44,9 @@ function JoinFormInner() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not join trip. Verify the code and try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not join trip. Verify the code and try again.',
       );
     } finally {
       setLoading(false);
@@ -65,7 +67,7 @@ function JoinFormInner() {
             maxLength={6}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             placeholder="6-character code"
-            className="font-money uppercase tracking-widest"
+            className="tabular-amount uppercase tracking-widest"
             required
           />
           <Input
@@ -78,7 +80,7 @@ function JoinFormInner() {
             required
           />
           {error && (
-            <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
+            <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
               {error}
             </p>
           )}
@@ -88,7 +90,7 @@ function JoinFormInner() {
           <div className="pt-1">
             <Link
               href="/"
-              className="text-xs text-[var(--accent)] hover:underline"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-[var(--ink)] underline rounded-[var(--radius-pill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
             >
               Return to home
             </Link>
@@ -103,7 +105,10 @@ export default function JoinPage() {
   return (
     <div className="min-h-screen bg-[var(--bg)] px-4 py-8">
       <div className="mx-auto max-w-md space-y-6">
-        <Link href="/" className="inline-block font-serif text-2xl text-[var(--text)]">
+        <Link
+          href="/"
+          className="inline-block text-[28px] font-bold text-[var(--ink)] rounded-[var(--radius-pill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+        >
           TripSplit
         </Link>
         <Suspense fallback={<Skeleton className="h-72 w-full max-w-md" />}>

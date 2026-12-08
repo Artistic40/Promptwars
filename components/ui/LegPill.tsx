@@ -44,12 +44,12 @@ export function LegPill({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-xs font-medium text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)] disabled:opacity-70 cursor-pointer"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--blue)] px-3.5 py-1.5 text-[14px] font-medium text-[var(--ink)] hover:border-[var(--ink)] disabled:opacity-70 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
     >
-      <Icon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.5} />
+      <Icon className="h-4 w-4 text-[var(--ink)]" strokeWidth={1.75} />
       <span>{mode ? info.label : 'Set mode'}</span>
       {durationLabel && (
-        <span className="font-money text-[var(--muted)]">· {durationLabel}</span>
+        <span className="tabular-amount text-[var(--muted)]">· {durationLabel}</span>
       )}
     </button>
   );

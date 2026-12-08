@@ -107,7 +107,7 @@ export function ExpenseFormModal({
         .map((m) => m.id);
       setSelectedIds(eligible);
     }
-  }, [open, editingExpense, currentMember.id, defaultDate, members]);
+  }, [open, editingExpense, currentMember.id, defaultDate, members, trip.currency]);
 
   function handleDateChange(nextDate: string) {
     setExpenseDate(nextDate);
@@ -253,7 +253,9 @@ export function ExpenseFormModal({
         return;
       }
       setError(
-        err instanceof Error ? err.message : 'Could not save expense. Check the fields and try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not save expense. Check the fields and try again.',
       );
     } finally {
       setSaving(false);
@@ -282,7 +284,7 @@ export function ExpenseFormModal({
             label={`Amount (${trip.currency})`}
             placeholder="2400.50"
             inputMode="decimal"
-            className="font-money"
+            className="tabular-amount text-right"
             value={amountStr}
             onChange={(e) => setAmountStr(e.target.value)}
             required
@@ -301,7 +303,7 @@ export function ExpenseFormModal({
 
         {/* Category chips */}
         <div className="space-y-1">
-          <span className="block text-xs font-medium text-[var(--muted)]">
+          <span className="block text-[14px] font-medium text-[var(--muted)]">
             Category
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -331,31 +333,31 @@ export function ExpenseFormModal({
           ))}
         </Select>
 
-        <label className="flex items-center gap-2 min-h-[44px] text-sm text-[var(--text)] cursor-pointer">
+        <label className="flex items-center gap-2 min-h-[44px] text-[16px] text-[var(--ink)] cursor-pointer">
           <input
             type="checkbox"
             checked={isFixed}
             onChange={(e) => setIsFixed(e.target.checked)}
-            className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
+            className="h-4 w-4 rounded border-[var(--border)] accent-[var(--ink)]"
           />
           <span>This is a pre-booked fixed cost</span>
         </label>
 
         {/* Split type toggle */}
         <div className="space-y-1">
-          <span className="block text-xs font-medium text-[var(--muted)]">
+          <span className="block text-[14px] font-medium text-[var(--muted)]">
             Split type
           </span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--bg)] p-1">
             {(['equal', 'exact'] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
                 onClick={() => setSplitType(mode)}
-                className={`min-h-[44px] sm:min-h-[38px] rounded-[6px] text-sm font-medium capitalize cursor-pointer ${
+                className={`min-h-[44px] rounded-[var(--radius-pill)] text-[14px] font-medium capitalize cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] ${
                   splitType === mode
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-[var(--muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--ink)] text-[var(--bg)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {mode}
@@ -367,19 +369,19 @@ export function ExpenseFormModal({
         {/* Participants */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--muted)]">
+            <span className="text-[14px] font-medium text-[var(--muted)]">
               Split between
             </span>
             {splitType === 'exact' && exactRemainingMinor !== null && (
-              <Badge variant={exactRemainingMinor === 0 ? 'neutral' : 'accent'}>
-                <span className="font-money">
+              <Badge variant={exactRemainingMinor === 0 ? 'positive' : 'accent'}>
+                <span className="tabular-amount">
                   Remaining: {formatCurrency(exactRemainingMinor, trip.currency)}
                 </span>
               </Badge>
             )}
           </div>
 
-          <div className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)]">
+          <div className="divide-y divide-[var(--border)] rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)]">
             {members.map((member) => {
               const eligible = isMemberEligible(member, expenseDate);
               const checked = selectedIds.includes(member.id);
@@ -394,21 +396,21 @@ export function ExpenseFormModal({
               return (
                 <div
                   key={member.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 ${
-                    !eligible && !overridden ? 'opacity-50' : ''
+                  className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 ${
+                    !eligible && !overridden ? 'opacity-55' : ''
                   }`}
                 >
-                  <label className="flex items-center gap-2 min-h-[44px] text-sm text-[var(--text)] cursor-pointer">
+                  <label className="flex items-center gap-2 min-h-[44px] text-[16px] text-[var(--ink)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
                       disabled={!eligible && !overridden}
                       onChange={() => toggleParticipant(member.id)}
-                      className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
+                      className="h-4 w-4 rounded border-[var(--border)] accent-[var(--ink)]"
                     />
                     <span className="font-medium">{member.name}</span>
                     {reason && (
-                      <span className="text-xs text-[var(--muted)]">
+                      <span className="text-[14px] text-[var(--muted)]">
                         ({reason})
                       </span>
                     )}
@@ -416,12 +418,12 @@ export function ExpenseFormModal({
 
                   <div className="flex items-center gap-2">
                     {!eligible && isAdmin && (
-                      <label className="flex items-center gap-1.5 min-h-[44px] text-xs text-[var(--accent)] cursor-pointer">
+                      <label className="flex items-center gap-1.5 min-h-[44px] text-[14px] font-medium text-[var(--ink)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={overridden}
                           onChange={() => toggleOverride(member.id)}
-                          className="h-3.5 w-3.5 accent-[var(--accent)]"
+                          className="h-4 w-4 accent-[var(--ink)]"
                         />
                         Include anyway
                       </label>
@@ -431,7 +433,7 @@ export function ExpenseFormModal({
                       checked &&
                       equalPreviewShares &&
                       equalPreviewShares[member.id] !== undefined && (
-                        <span className="font-money text-xs text-[var(--muted)]">
+                        <span className="tabular-amount text-[14px] font-bold text-[var(--muted)]">
                           {formatCurrency(
                             equalPreviewShares[member.id],
                             trip.currency,
@@ -451,7 +453,7 @@ export function ExpenseFormModal({
                             [member.id]: e.target.value,
                           }))
                         }
-                        className="w-24 min-h-[44px] sm:min-h-[36px] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-right font-money text-xs text-[var(--text)]"
+                        className="w-24 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-right tabular-amount text-[14px] font-bold text-[var(--ink)]"
                       />
                     )}
                   </div>
@@ -462,12 +464,12 @@ export function ExpenseFormModal({
         </div>
 
         {error && (
-          <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
+          <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
             {error}
           </p>
         )}
 
-        <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-[var(--surface)] border-t border-[var(--border)] flex justify-end gap-2">
+        <div className="sticky bottom-0 -mx-5 px-5 py-3 bg-[var(--surface)] border-t border-[var(--border)] flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

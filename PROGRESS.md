@@ -370,4 +370,71 @@ Idempotency check PASSED: first=201 (a1939113-992a-4a81-86a9-5afac9badfb6), seco
 - **F10 (44px mobile tap targets):** Leg pills (`44px`), `+` buttons (`44x44px`), category filter chips (`44px`), split toggles (`44px`), People date-range buttons (`44px`) all `>=44px`.
 - **Stop times & Edit trip:** Stop cards show arrival/departure times, edit sheet has `datetime-local` inputs, and Admin `Edit trip` sheet opens with currency disabled and lock notice when expenses exist.
 
+---
+
+## UI Re-Theme: Urbanist & Pastel Tokens
+
+### Summary
+- Configured `Urbanist` (400, 500, 700) as the sole font in `app/layout.tsx` and defined all colour and radius CSS variables in `app/globals.css` (`--bg: #F6F5FA`, `--surface: #FFFFFF`, `--border: #E3E5EC`, `--blue: #D8DFE9`, `--green: #CFDECA`, `--yellow: #EFF0A3`, `--ink: #212121`, `--muted: #525866`, `--positive-text: #144D29`, `--negative-text: #A11D16`, `--chart-1..5`, `--radius-card: 24px`, `--radius-inner: 16px`, `--radius-input: 14px`, `--radius-pill: 999px`).
+- Re-themed all `components/ui/`, `app/page.tsx`, `app/join/page.tsx`, `TripWorkspace.tsx`, and all 5 tabs (`Route`, `Expenses`, `Balances`, `People`, `Summary`) to read CSS variables only, with SVG hatch/dot/stripe patterns on charts, `2px` `--ink` focus rings, `tabular-nums` right-aligned signed amounts, and minimum `14px` text.
+
+### Verification Evidence
+
+#### Grep Check (`app/` & `components/`)
+```text
+CLEAN: zero hardcoded hexes, zero gradients, zero shadows, Urbanist font only
+```
+
+#### `npx tsx audit/contrast.ts`
+```text
+| Text Token | Hex | Background | Hex | Ratio | WCAG AA (4.5:1) |
+|---|---|---|---|---|---|
+| --ink | #212121 | --bg | #F6F5FA | 14.84:1 | PASS |
+| --ink | #212121 | --surface | #FFFFFF | 16.10:1 | PASS |
+| --ink | #212121 | --blue | #D8DFE9 | 12.00:1 | PASS |
+| --ink | #212121 | --green | #CFDECA | 11.47:1 | PASS |
+| --ink | #212121 | --yellow | #EFF0A3 | 13.54:1 | PASS |
+| --muted | #525866 | --bg | #F6F5FA | 6.57:1 | PASS |
+| --muted | #525866 | --surface | #FFFFFF | 7.13:1 | PASS |
+| --muted | #525866 | --blue | #D8DFE9 | 5.31:1 | PASS |
+| --muted | #525866 | --green | #CFDECA | 5.08:1 | PASS |
+| --muted | #525866 | --yellow | #EFF0A3 | 5.99:1 | PASS |
+| --positive-text | #144D29 | --bg | #F6F5FA | 9.12:1 | PASS |
+| --positive-text | #144D29 | --surface | #FFFFFF | 9.89:1 | PASS |
+| --positive-text | #144D29 | --blue | #D8DFE9 | 7.37:1 | PASS |
+| --positive-text | #144D29 | --green | #CFDECA | 7.04:1 | PASS |
+| --positive-text | #144D29 | --yellow | #EFF0A3 | 8.32:1 | PASS |
+| --negative-text | #A11D16 | --bg | #F6F5FA | 7.16:1 | PASS |
+| --negative-text | #A11D16 | --surface | #FFFFFF | 7.77:1 | PASS |
+| --negative-text | #A11D16 | --blue | #D8DFE9 | 5.79:1 | PASS |
+| --negative-text | #A11D16 | --green | #CFDECA | 5.53:1 | PASS |
+| --negative-text | #A11D16 | --yellow | #EFF0A3 | 6.54:1 | PASS |
+
+All 20 text/background pairs pass >= 4.5:1!
+```
+
+#### `npm test` & `npm run build`
+```text
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+
+✓ Compiled successfully in 1915ms
+  Running TypeScript ...
+  Finished TypeScript in 8.8s ...
+  ✓ Generating static pages using 11 workers (9/9) in 452ms
+```
+
+#### `npx tsx scripts/smoke-test.ts`
+```text
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (6119aaab-7dab-41d3-a9bb-8ea8824b2514), second=200 (6119aaab-7dab-41d3-a9bb-8ea8824b2514)
+```
+
+#### Browser Verification (`390x844` & `1280x800`) & `docs/screenshots/`
+- Saved 14 updated screenshots in `docs/screenshots/` (`390-*.png` and `1280-*.png`).
+- Confirmed **0 console errors**, **0 failed network requests (`>=400`)**, **0 horizontal overflow**, **0 TripSplit UI text elements `< 14px`**, and **all row/card monetary amounts right-aligned with `tabular-nums`**.
+
 

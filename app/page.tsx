@@ -67,7 +67,9 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setCreateError(
-        err instanceof Error ? err.message : 'Could not create trip. Check the fields and try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not create trip. Check the fields and try again.',
       );
     } finally {
       setCreateLoading(false);
@@ -93,7 +95,9 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setJoinError(
-        err instanceof Error ? err.message : 'Could not join trip. Verify the 6-character code.',
+        err instanceof Error
+          ? err.message
+          : 'Could not join trip. Verify the 6-character code.',
       );
     } finally {
       setJoinLoading(false);
@@ -113,7 +117,9 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setDemoError(
-        err instanceof Error ? err.message : 'Could not load demo trip. Try again.',
+        err instanceof Error
+          ? err.message
+          : 'Could not load demo trip. Try again.',
       );
     } finally {
       setDemoLoading(false);
@@ -121,10 +127,10 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-10">
-      <header className="border-b border-[var(--border)] bg-[var(--bg)]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-          <span className="font-serif text-2xl text-[var(--text)]">
+    <div className="min-h-screen bg-[var(--bg)] pb-12">
+      <header className="border-b border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
+          <span className="text-[20px] font-bold text-[var(--ink)]">
             TripSplit
           </span>
           <Button
@@ -139,15 +145,17 @@ export default function LandingPage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6 space-y-6">
-        <section className="border-b border-[var(--border)] pb-5 space-y-1.5">
-          <h1 className="font-serif text-3xl text-[var(--text)]">
+        <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--yellow)] p-5 space-y-2">
+          <h1 className="text-[28px] leading-tight font-bold text-[var(--ink)]">
             Plan the route and split every expense fairly
           </h1>
-          <p className="text-sm text-[var(--muted)] max-w-2xl">
+          <p className="text-[16px] text-[var(--ink)] max-w-2xl">
             Track stops, respect late joiners and early leavers, and settle up in the fewest transfers.
           </p>
           {demoError && (
-            <p className="pt-1 text-xs text-[var(--red)]">{demoError}</p>
+            <p className="pt-1 text-[14px] font-medium text-[var(--negative-text)]">
+              {demoError}
+            </p>
           )}
         </section>
 
@@ -226,7 +234,7 @@ export default function LandingPage() {
                   required
                 />
                 {createError && (
-                  <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
+                  <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
                     {createError}
                   </p>
                 )}
@@ -238,8 +246,8 @@ export default function LandingPage() {
           </Card>
 
           {/* Join with code */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
+          <Card className="lg:col-span-2 bg-[var(--blue)] border-[var(--border)]">
+            <CardHeader className="border-[var(--ink)]/10">
               <CardTitle>Join with code</CardTitle>
             </CardHeader>
             <CardContent>
@@ -251,7 +259,7 @@ export default function LandingPage() {
                   value={joinCode}
                   maxLength={6}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  className="font-money uppercase tracking-widest"
+                  className="tabular-amount uppercase tracking-widest"
                   required
                 />
                 <Input
@@ -264,7 +272,7 @@ export default function LandingPage() {
                   required
                 />
                 {joinError && (
-                  <p className="rounded-[var(--radius)] border border-[var(--red)]/60 border-l-4 border-l-[var(--red)] bg-[var(--red)]/15 px-3 py-2 text-xs text-[var(--text)]">
+                  <p className="rounded-[var(--radius-inner)] border border-[var(--negative-text)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--negative-text)]">
                     {joinError}
                   </p>
                 )}
@@ -272,7 +280,7 @@ export default function LandingPage() {
                   type="submit"
                   variant="secondary"
                   loading={joinLoading}
-                  className="w-full"
+                  className="w-full bg-[var(--surface)]"
                 >
                   Join trip
                 </Button>

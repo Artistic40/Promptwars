@@ -21,21 +21,21 @@ export function ToastBanner({
   return (
     <div className="fixed top-3 right-3 left-3 sm:top-auto sm:bottom-6 sm:right-6 sm:left-auto sm:max-w-md z-50 pointer-events-none">
       <div
-        className={`pointer-events-auto flex items-center justify-between gap-3 rounded-[var(--radius)] border px-4 py-3 bg-[var(--surface)] ${
+        className={`pointer-events-auto flex items-center justify-between gap-3 rounded-[var(--radius-inner)] border px-4 py-3 bg-[var(--surface)] ${
           isError
-            ? 'border-[var(--red)] text-[var(--text)] border-l-4 border-l-[var(--red)]'
-            : 'border-[var(--teal)] text-[var(--teal)]'
+            ? 'border-[var(--negative-text)] text-[var(--negative-text)]'
+            : 'border-[var(--positive-text)] text-[var(--positive-text)]'
         }`}
         role="status"
       >
-        <p className="text-sm font-medium flex-1">{toast.text}</p>
+        <p className="text-[14px] font-medium flex-1">{toast.text}</p>
         <button
           type="button"
           onClick={onDismiss}
-          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-[var(--radius)] hover:bg-[var(--bg)] cursor-pointer"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius-pill)] hover:bg-[var(--bg)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
           aria-label="Dismiss message"
         >
-          <X className="h-4 w-4" strokeWidth={1.5} />
+          <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
       </div>
     </div>

@@ -31,7 +31,7 @@ export function BottomSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1218]/80 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--ink)]/45 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -40,20 +40,20 @@ export function BottomSheet({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-t-[var(--radius)] sm:rounded-[var(--radius)] bg-[var(--surface)] border border-[var(--border)]`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-t-[var(--radius-card)] sm:rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)]`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <h2 className="font-serif text-xl text-[var(--text)]">{title}</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+          <h2 className="text-[20px] font-bold text-[var(--ink)]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius)] text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--text)] cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[var(--radius-pill)] text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
             aria-label="Close"
           >
-            <X className="h-4 w-4" strokeWidth={1.5} />
+            <X className="h-5 w-5" strokeWidth={1.75} />
           </button>
         </div>
-        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
+        <div className="px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </div>
   );

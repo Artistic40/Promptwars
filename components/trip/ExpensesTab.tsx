@@ -125,18 +125,19 @@ export function ExpensesTab({
   return (
     <div className="space-y-3 pb-24 sm:pb-8">
       {/* Sticky total line */}
-      <div className="sticky top-[68px] sm:top-[116px] z-20 bg-[var(--bg)] py-2 border-b border-[var(--border)] flex items-center justify-between">
-        <span className="font-money text-xs text-[var(--muted)]">
+      <div className="sticky top-[80px] sm:top-[132px] z-20 bg-[var(--bg)] py-2 border-b border-[var(--border)] flex items-center justify-between">
+        <span className="tabular-amount text-[14px] font-medium text-[var(--muted)]">
           {totalCount} {totalCount === 1 ? 'expense' : 'expenses'} ·{' '}
           {formatCurrency(totalCostMinor, trip.currency)}
         </span>
       </div>
 
-      {/* Category filter chips with hidden scrollbar & edge fade */}
+      {/* Category filter chips */}
       <div className="chip-edge-fade -mx-1 px-1">
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-2 py-0.5">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-2 py-0.5">
           <Chip
             active={filterCategory === 'all'}
+            tone="yellow"
             onClick={() => setFilterCategory('all')}
           >
             All ({countsByCategory.all})
@@ -145,6 +146,7 @@ export function ExpensesTab({
             <Chip
               key={cat}
               active={filterCategory === cat}
+              tone="yellow"
               onClick={() => setFilterCategory(cat)}
               className="capitalize"
             >
@@ -159,7 +161,7 @@ export function ExpensesTab({
           title="No expenses yet. Add the first one."
           description={
             filterCategory === 'all'
-              ? 'Tap + to record a shared expense.'
+              ? 'Tap + Add expense to record a shared expense.'
               : `No ${filterCategory} expenses recorded.`
           }
         />
@@ -186,22 +188,22 @@ export function ExpensesTab({
                         key={exp.id}
                         type="button"
                         onClick={() => setDetailExpense(exp)}
-                        className="w-full min-h-[44px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#1C222D] transition-colors cursor-pointer"
+                        className="w-full min-h-[44px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
                       >
                         <div className="flex items-start gap-3 min-w-0">
-                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
-                            <Icon className="h-4 w-4" strokeWidth={1.5} />
+                          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--blue)] text-[var(--ink)]">
+                            <Icon className="h-4 w-4" strokeWidth={1.75} />
                           </span>
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-serif text-lg leading-tight text-[var(--text)] truncate">
+                              <span className="text-[16px] font-bold leading-snug text-[var(--ink)] truncate">
                                 {exp.title}
                               </span>
                               {hasOverride && (
                                 <Badge variant="accent">Included by admin</Badge>
                               )}
                             </div>
-                            <p className="text-xs text-[var(--muted)]">
+                            <p className="text-[14px] font-medium text-[var(--muted)]">
                               {payer?.name ?? 'Member'} paid
                             </p>
                           </div>
@@ -211,10 +213,10 @@ export function ExpensesTab({
                           <AmountText
                             amountMinor={Number(exp.amount_minor)}
                             currency={trip.currency}
-                            className="text-sm font-bold"
+                            className="text-[16px]"
                           />
                           <div className="flex -space-x-1.5">
-                            {shares.slice(0, 5).map((s) => {
+                            {shares.slice(0, 4).map((s) => {
                               const m = memberById.get(s.member_id);
                               return (
                                 <Avatar
@@ -225,9 +227,9 @@ export function ExpensesTab({
                                 />
                               );
                             })}
-                            {shares.length > 5 && (
-                              <span className="h-5 w-5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[9px] font-money flex items-center justify-center text-[var(--muted)]">
-                                +{shares.length - 5}
+                            {shares.length > 4 && (
+                              <span className="h-7 w-7 rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--blue)] text-[14px] font-bold tabular-amount flex items-center justify-center text-[var(--ink)]">
+                                +{shares.length - 4}
                               </span>
                             )}
                           </div>
@@ -242,7 +244,7 @@ export function ExpensesTab({
         </div>
       )}
 
-      {/* Exactly ONE marigold FAB */}
+      {/* Single Vanila FAB */}
       {!isClosed && (
         <button
           type="button"
@@ -251,7 +253,7 @@ export function ExpensesTab({
             setFormOpen(true);
           }}
           aria-label="Add expense"
-          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] sm:bottom-6 right-4 sm:right-6 z-20 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-ink)] hover:opacity-90 cursor-pointer"
+          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] sm:bottom-6 right-4 sm:right-6 z-20 inline-flex min-h-[48px] items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--ink)] bg-[var(--yellow)] px-5 text-[16px] font-bold text-[var(--ink)] hover:opacity-90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
         >
           <Plus className="h-4 w-4" strokeWidth={2} />
           Add expense
@@ -269,40 +271,40 @@ export function ExpensesTab({
           <div className="space-y-4">
             <div className="flex items-baseline justify-between border-b border-[var(--border)] pb-3">
               <div className="space-y-0.5">
-                <p className="text-xs text-[var(--muted)] capitalize">
+                <p className="text-[14px] font-medium text-[var(--muted)] capitalize">
                   {detailExpense.category} · {formatDayHeader(detailExpense.expense_date)}
                   {detailExpense.is_fixed ? ' · Fixed cost' : ''}
                 </p>
-                <p className="text-sm text-[var(--text)]">
+                <p className="text-[16px] text-[var(--ink)]">
                   Paid by {memberById.get(detailExpense.paid_by)?.name ?? 'Member'}
                 </p>
               </div>
               <AmountText
                 amountMinor={Number(detailExpense.amount_minor)}
                 currency={trip.currency}
-                className="text-xl font-bold"
+                className="text-[20px]"
               />
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+              <p className="text-[14px] font-medium text-[var(--muted)]">
                 Split shares ({detailExpense.split_type})
               </p>
-              <div className="divide-y divide-[var(--border)] rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)]">
+              <div className="divide-y divide-[var(--border)] rounded-[var(--radius-inner)] border border-[var(--border)] bg-[var(--bg)]">
                 {(detailExpense.expense_shares ?? []).map((s) => {
                   const m = memberById.get(s.member_id);
                   return (
                     <div
                       key={s.id}
-                      className="px-3 py-2 flex items-center justify-between gap-2"
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-2"
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
                         <Avatar
                           name={m?.name ?? '?'}
                           seed={s.member_id}
                           size="xs"
                         />
-                        <span className="text-sm text-[var(--text)]">
+                        <span className="text-[16px] text-[var(--ink)]">
                           {m?.name ?? 'Member'}
                         </span>
                         {s.is_override && (
@@ -312,7 +314,7 @@ export function ExpensesTab({
                       <AmountText
                         amountMinor={Number(s.share_minor)}
                         currency={trip.currency}
-                        className="text-sm"
+                        className="text-[16px]"
                       />
                     </div>
                   );

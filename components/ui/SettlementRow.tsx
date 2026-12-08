@@ -18,27 +18,29 @@ export function SettlementRow({
 }) {
   if (compact) {
     return (
-      <div className="flex items-center justify-between py-1.5 text-sm">
-        <span className="text-[var(--text)]">
+      <div className="flex items-center justify-between py-2.5 text-[16px]">
+        <span className="text-[var(--ink)]">
           {fromName} → {toName}
         </span>
-        <AmountText amountMinor={amountMinor} currency={currency} className="font-bold" />
+        <AmountText amountMinor={amountMinor} currency={currency} />
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-      <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+    <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+      <div className="flex items-center gap-2 text-[16px] font-medium text-[var(--ink)]">
         <span>{fromName}</span>
-        <ArrowRight className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} />
+        <ArrowRight className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.75} />
         <span>{toName}</span>
       </div>
-      <AmountText
-        amountMinor={amountMinor}
-        currency={currency}
-        className="text-base font-bold"
-      />
+      <div className="border-l border-dashed border-[var(--border)] pl-4 shrink-0">
+        <AmountText
+          amountMinor={amountMinor}
+          currency={currency}
+          className="text-[16px]"
+        />
+      </div>
     </div>
   );
 }
