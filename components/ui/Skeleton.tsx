@@ -1,7 +1,7 @@
 export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <div
-      className={`animate-pulse rounded-xl bg-slate-200/80 ${className}`}
+      className={`animate-pulse rounded-[6px] bg-[#E8E1D3] ${className}`}
       aria-hidden="true"
     />
   );
@@ -18,14 +18,13 @@ export function TripSkeleton() {
         <Skeleton className="h-9 w-24" />
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
       </div>
-      <Skeleton className="h-32 w-full" />
-      <Skeleton className="h-32 w-full" />
-      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-28 w-full" />
     </div>
   );
 }

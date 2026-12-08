@@ -15,14 +15,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Lock,
-  Share2,
-  Unlock,
-} from 'lucide-react';
-import {
   Badge,
   Button,
   Card,
@@ -41,13 +33,14 @@ import {
 } from '@/lib/client/format';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
+// Strictly uses the printed-timetable palette
 const CATEGORY_COLORS = [
-  '#4f46e5',
-  '#10b981',
-  '#f59e0b',
-  '#ec4899',
-  '#06b6d4',
-  '#64748b',
+  '#1F4D3A',
+  '#C4572B',
+  '#2E7D4F',
+  '#1B2430',
+  '#6B7280',
+  '#8C7A5B',
 ];
 
 export function SummaryTab({
@@ -92,7 +85,6 @@ export function SummaryTab({
       .map(([category, minor]) => ({
         name: category.charAt(0).toUpperCase() + category.slice(1),
         value: minor / 100,
-        minor,
       }));
   }, [summary]);
 
@@ -101,7 +93,6 @@ export function SummaryTab({
     return summary.dayWiseTrend.map((d) => ({
       date: formatDateShort(d.date),
       amount: d.totalMinor / 100,
-      minor: d.totalMinor,
     }));
   }, [summary]);
 
@@ -128,7 +119,7 @@ export function SummaryTab({
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not close trip.',
+        err instanceof Error ? err.message : 'Could not close trip. Try again.',
       );
     } finally {
       setStatusLoading(false);
@@ -148,7 +139,7 @@ export function SummaryTab({
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not reopen trip.',
+        err instanceof Error ? err.message : 'Could not reopen trip. Try again.',
       );
     } finally {
       setStatusLoading(false);
@@ -158,7 +149,7 @@ export function SummaryTab({
   function handleShareSummary() {
     if (!summary) return;
     const lines: string[] = [
-      `${trip.name} (${trip.origin} → ${trip.destination})`,
+      `${trip.name} (${trip.origin} to ${trip.destination})`,
       `Total Trip Cost: ${formatCurrency(summary.totalCostMinor, trip.currency)}`,
       '',
       'Per-Person Breakdown:',
@@ -170,10 +161,10 @@ export function SummaryTab({
       '',
       'Settlement Plan:',
       ...(summary.settlements.length === 0
-        ? ['All settled up!']
+        ? ['All settled.']
         : summary.settlements.map(
             (s) =>
-              `- ${memberNameById.get(s.from) ?? s.from} pays ${memberNameById.get(s.to) ?? s.to} ${formatCurrency(s.amountMinor, trip.currency)}`,
+              `- FROM ${memberNameById.get(s.from) ?? s.from} TO ${memberNameById.get(s.to) ?? s.to}: ${formatCurrency(s.amountMinor, trip.currency)}`,
           )),
     ];
     navigator.clipboard?.writeText(lines.join('\n'));
@@ -185,8 +176,10 @@ export function SummaryTab({
   if (summaryError && !summary) {
     return (
       <Card>
-        <CardContent className="py-8 text-center space-y-3">
-          <p className="text-sm text-rose-600">Could not load trip summary.</p>
+        <CardContent className="py-6 space-y-3">
+          <p className="text-[14px] text-[var(--color-negative)]">
+            Could not load trip summary. Retry in a moment.
+          </p>
           <Button size="sm" onClick={() => onRefresh()}>
             Retry
           </Button>
@@ -206,75 +199,60 @@ export function SummaryTab({
 
   return (
     <div className="space-y-6">
-      {/* Status & Admin controls banner */}
-      <Card className={isClosed ? 'border-emerald-200 bg-emerald-50/40' : ''}>
-        <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
-                {isClosed ? 'Final End-of-Trip Summary' : 'Live Trip Summary'}
-              </h2>
-              <Badge variant={isClosed ? 'success' : 'warning'}>
-                {isClosed ? 'Final' : 'Preview'}
-              </Badge>
-            </div>
-            <p className="text-xs text-slate-600">
-              {isClosed
-                ? 'This trip is closed. Expenses and route edits are locked.'
-                : 'Trip is still open. Close the trip when everyone is done adding expenses.'}
-            </p>
+      {/* Header & Admin controls */}
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-rule)] pb-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+              {isClosed ? 'Final Trip Summary' : 'Trip Summary'}
+            </h2>
+            <Badge variant={isClosed ? 'success' : 'warning'}>
+              {isClosed ? 'Final' : 'Preview'}
+            </Badge>
           </div>
+          <p className="text-[12px] text-[var(--text-muted)]">
+            {isClosed
+              ? 'Route and expense edits are locked.'
+              : 'Close the trip when everyone is done adding expenses.'}
+          </p>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={handleShareSummary}>
-              {copiedSummary ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" /> Share summary
-                </>
-              )}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={handleShareSummary}>
+            {copiedSummary ? 'Copied' : 'Share summary'}
+          </Button>
 
-            {isAdmin &&
-              (isClosed ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={statusLoading}
-                  onClick={handleReopenTrip}
-                >
-                  <Unlock className="h-3.5 w-3.5" />
-                  Reopen trip
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={() => setConfirmCloseOpen(true)}
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  Close trip
-                </Button>
-              ))}
-          </div>
-        </CardContent>
-      </Card>
+          {isAdmin &&
+            (isClosed ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={statusLoading}
+                onClick={handleReopenTrip}
+              >
+                Reopen trip
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => setConfirmCloseOpen(true)}>
+                Close trip
+              </Button>
+            ))}
+        </div>
+      </div>
 
-      {/* Total cost KPI */}
+      {/* Total cost strip */}
       <Card>
-        <CardContent className="p-5 flex items-center justify-between">
+        <CardContent className="p-4 flex items-baseline justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            <p className="text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
               Total Trip Cost
             </p>
-            <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+            <p className="font-money text-[28px] font-semibold text-[var(--text-ink)] mt-0.5">
               {formatCurrency(summary.totalCostMinor, trip.currency)}
             </p>
           </div>
-          <div className="text-right text-xs text-slate-500">
-            <p>{members.length} members</p>
+          <div className="text-right text-[12px] text-[var(--text-muted)]">
+            <p className="font-money">{members.length} members</p>
             <p>
               {formatDateShort(trip.start_date)} – {formatDateShort(trip.end_date)}
             </p>
@@ -282,32 +260,47 @@ export function SummaryTab({
         </CardContent>
       </Card>
 
-      {/* Settlement Plan */}
-      <div className="space-y-3">
-        <h3 className="text-base font-semibold text-slate-900">
+      {/* Ticket-stub Settlement Plan */}
+      <div className="space-y-2">
+        <h3 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
           Settlement Plan
         </h3>
         {summary.settlements.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 className="h-6 w-6" />}
             title="No settlements needed"
-            description="Everyone's net balance is 0."
+            description="Every member has a net balance of 0."
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="space-y-2">
             {summary.settlements.map((s, idx) => (
-              <Card key={`${s.from}-${s.to}-${idx}`}>
-                <CardContent className="p-4 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
-                    <span>{memberNameById.get(s.from) ?? s.from}</span>
-                    <ArrowRight className="h-4 w-4 text-slate-400" />
-                    <span>{memberNameById.get(s.to) ?? s.to}</span>
-                  </div>
-                  <span className="font-bold text-indigo-600">
+              <div
+                key={`${s.from}-${s.to}-${idx}`}
+                className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-4 py-3"
+              >
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[14px]">
+                  <span>
+                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
+                      FROM
+                    </span>
+                    <span className="font-semibold text-[var(--text-ink)]">
+                      {memberNameById.get(s.from) ?? s.from}
+                    </span>
+                  </span>
+                  <span>
+                    <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)] mr-1.5">
+                      TO
+                    </span>
+                    <span className="font-semibold text-[var(--text-ink)]">
+                      {memberNameById.get(s.to) ?? s.to}
+                    </span>
+                  </span>
+                </div>
+                <div className="border-l border-dashed border-[var(--border-rule)] pl-4 shrink-0">
+                  <span className="font-money text-[20px] font-semibold text-[var(--color-primary)]">
                     {formatCurrency(s.amountMinor, trip.currency)}
                   </span>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ))}
           </div>
         )}
@@ -318,17 +311,17 @@ export function SummaryTab({
         <CardHeader>
           <CardTitle>Per-Person Breakdown</CardTitle>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-[14px]">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-medium text-slate-500">
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3 text-right">Paid</th>
-                <th className="px-4 py-3 text-right">Consumed</th>
-                <th className="px-4 py-3 text-right">Net</th>
+              <tr className="border-b border-[var(--border-rule)] text-left text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
+                <th className="px-4 py-2.5 font-medium">Name</th>
+                <th className="px-4 py-2.5 text-right font-medium">Paid</th>
+                <th className="px-4 py-2.5 text-right font-medium">Consumed</th>
+                <th className="px-4 py-2.5 text-right font-medium">Net</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border-rule)]">
               {members.map((m) => {
                 const b = summary.balances[m.id] ?? {
                   paidMinor: 0,
@@ -337,22 +330,22 @@ export function SummaryTab({
                 };
                 return (
                   <tr key={m.id}>
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                    <td className="px-4 py-3 font-medium text-[var(--text-ink)]">
                       {m.name}
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-700">
+                    <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
                       {formatCurrency(b.paidMinor, trip.currency)}
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-700">
+                    <td className="px-4 py-3 text-right font-money text-[var(--text-ink)]">
                       {formatCurrency(b.consumedMinor, trip.currency)}
                     </td>
                     <td
-                      className={`px-4 py-3 text-right font-semibold ${
+                      className={`px-4 py-3 text-right font-money font-semibold ${
                         b.netMinor > 0
-                          ? 'text-emerald-600'
+                          ? 'text-[var(--color-positive)]'
                           : b.netMinor < 0
-                            ? 'text-rose-600'
-                            : 'text-slate-600'
+                            ? 'text-[var(--color-negative)]'
+                            : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {formatSignedCurrency(b.netMinor, trip.currency)}
@@ -362,7 +355,7 @@ export function SummaryTab({
               })}
             </tbody>
           </table>
-        </CardContent>
+        </div>
       </Card>
 
       {/* Charts */}
@@ -375,7 +368,7 @@ export function SummaryTab({
             </CardHeader>
             <CardContent>
               {categoryChartData.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
                   No expenses to chart yet.
                 </p>
               ) : (
@@ -386,9 +379,11 @@ export function SummaryTab({
                         data={categoryChartData}
                         dataKey="value"
                         nameKey="name"
-                        innerRadius={50}
-                        outerRadius={82}
-                        paddingAngle={2}
+                        innerRadius={52}
+                        outerRadius={80}
+                        paddingAngle={1}
+                        stroke="#FFFDF8"
+                        strokeWidth={1}
                       >
                         {categoryChartData.map((_, i) => (
                           <Cell
@@ -398,7 +393,7 @@ export function SummaryTab({
                         ))}
                       </Pie>
                       <Tooltip />
-                      <Legend />
+                      <Legend wrapperStyle={{ fontSize: '12px', color: '#6B7280' }} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -413,22 +408,31 @@ export function SummaryTab({
             </CardHeader>
             <CardContent>
               {dayTrendData.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
                   No daily spending data yet.
                 </p>
               ) : (
                 <div className="h-64 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={dayTrendData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="2 2" stroke="#D9D2C3" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        axisLine={{ stroke: '#D9D2C3' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
                       <Tooltip />
                       <Bar
                         dataKey="amount"
                         name={`Spent (${trip.currency})`}
-                        fill="#4f46e5"
-                        radius={[6, 6, 0, 0]}
+                        fill="#1F4D3A"
+                        radius={[3, 3, 0, 0]}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -444,27 +448,36 @@ export function SummaryTab({
             </CardHeader>
             <CardContent>
               {paidVsConsumedData.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-[12px] text-[var(--text-muted)]">
                   No member data yet.
                 </p>
               ) : (
                 <div className="h-64 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={paidVsConsumedData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
+                      <CartesianGrid strokeDasharray="2 2" stroke="#D9D2C3" vertical={false} />
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        axisLine={{ stroke: '#D9D2C3' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 12, fill: '#6B7280' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
                       <Tooltip />
-                      <Legend />
+                      <Legend wrapperStyle={{ fontSize: '12px', color: '#6B7280' }} />
                       <Bar
                         dataKey="Paid"
-                        fill="#10b981"
-                        radius={[6, 6, 0, 0]}
+                        fill="#1F4D3A"
+                        radius={[3, 3, 0, 0]}
                       />
                       <Bar
                         dataKey="Consumed"
-                        fill="#4f46e5"
-                        radius={[6, 6, 0, 0]}
+                        fill="#C4572B"
+                        radius={[3, 3, 0, 0]}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -483,9 +496,8 @@ export function SummaryTab({
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Closing the trip locks all route stops and expenses so the final
-            settlement plan stays fixed. You can reopen it later if needed.
+          <p className="text-[14px] text-[var(--text-muted)]">
+            Closing the trip locks all route stops and expenses so the settlement plan stays fixed. You can reopen it later if needed.
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -495,7 +507,7 @@ export function SummaryTab({
               Cancel
             </Button>
             <Button loading={statusLoading} onClick={handleCloseTrip}>
-              Confirm &amp; close trip
+              Confirm close trip
             </Button>
           </div>
         </div>

@@ -1,14 +1,11 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Link2, Pencil, Users } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
   Input,
   Modal,
 } from '@/components/ui';
@@ -32,6 +29,7 @@ export function PeopleTab({
   showToast: (type: 'success' | 'error', text: string) => void;
 }) {
   const isAdmin = currentMember.role === 'admin';
+  const isClosed = trip.status === 'closed';
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -90,62 +88,50 @@ export function PeopleTab({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Invite section */}
+    <div className="space-y-6">
+      {/* Invite block */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-indigo-600" />
-            Invite friends to this trip
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-slate-500">Join code</p>
-            <p className="font-mono text-xl font-bold tracking-widest text-slate-900">
+            <p className="text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
+              Trip Invite Code
+            </p>
+            <p className="font-money text-[20px] font-semibold tracking-widest text-[var(--text-ink)]">
               {trip.join_code}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={copyCode}>
-              {copiedCode ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" /> Copy code
-                </>
-              )}
+              {copiedCode ? 'Copied code' : 'Copy code'}
             </Button>
             <Button size="sm" onClick={copyLink}>
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5" /> Link copied
-                </>
-              ) : (
-                <>
-                  <Link2 className="h-3.5 w-3.5" /> Copy invite link
-                </>
-              )}
+              {copiedLink ? 'Copied link' : 'Copy invite link'}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Member list */}
-      <div className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-          <Users className="h-4 w-4 text-indigo-600" />
-          Members ({members.length})
-        </h2>
-        <div className="space-y-2">
-          {members.map((member) => (
-            <Card key={member.id}>
-              <CardContent className="p-4 flex items-center justify-between gap-3">
+      {/* Member roster */}
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+            Members
+          </h2>
+          <span className="font-money text-[12px] text-[var(--text-muted)]">
+            {members.length} total
+          </span>
+        </div>
+
+        <Card>
+          <div className="divide-y divide-[var(--border-rule)]">
+            {members.map((member) => (
+              <div
+                key={member.id}
+                className="px-4 py-3 flex items-center justify-between gap-3"
+              >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900">
+                    <span className="text-[16px] font-medium text-[var(--text-ink)]">
                       {member.name}
                     </span>
                     <Badge
@@ -157,7 +143,7 @@ export function PeopleTab({
                       <Badge variant="success">You</Badge>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[12px] text-[var(--text-muted)]">
                     Joined {formatDateShort(member.joined_on)}
                     {member.left_on
                       ? ` · Left ${formatDateShort(member.left_on)}`
@@ -165,20 +151,19 @@ export function PeopleTab({
                   </p>
                 </div>
 
-                {isAdmin && (
+                {isAdmin && !isClosed && (
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => openEditDates(member)}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
                     Edit dates
                   </Button>
                 )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
 
       {/* Admin edit member dates modal */}
@@ -199,7 +184,7 @@ export function PeopleTab({
           <Input
             id="member-left"
             type="date"
-            label="Left on (optional — leave blank if still on trip)"
+            label="Left on (optional)"
             value={leftOn}
             min={joinedOn}
             onChange={(e) => setLeftOn(e.target.value)}

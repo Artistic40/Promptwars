@@ -273,4 +273,42 @@ Fixture A Settlement:
 Idempotency check PASSED: first=201 (5a6c344c-6742-444f-8c84-e9ee728164f0), second=200 (5a6c344c-6742-444f-8c84-e9ee728164f0)
 ```
 
+---
+
+## Goal 3C: UI Redesign (Printed Travel-Ticket & Timetable)
+
+### Summary
+- Configured CSS variables in `app/globals.css` (`#F6F1E7` paper, `#FFFDF8` surface, `#1B2430` ink, `#6B7280` muted, `#D9D2C3` border, `#1F4D3A` deep green primary, `#C4572B` terracotta accent, `#2E7D4F` positive, `#B3402A` negative).
+- Configured `Source Serif 4`, `DM Sans`, and `IBM Plex Mono` (`tabular-nums`) via `next/font/google` in `app/layout.tsx`.
+- Redesigned `components/ui/`, `app/page.tsx`, `app/join/page.tsx`, `TripWorkspace.tsx`, and all 5 trip tabs:
+  - `RouteTab.tsx`: vertical transit-line diagram with filled station dots and small-caps travel mode labels.
+  - `BalancesTab.tsx` & `SummaryTab.tsx`: table-like balance ledger with explicit `+`/`-` signs in `IBM Plex Mono`, ticket-stub settlement rows (`FROM` / `TO` with dashed divider), and palette-only Recharts charts.
+  - `ExpensesTab.tsx`, `ExpenseFormModal.tsx`, `PeopleTab.tsx`: flat 1px bordered rows, 44px mobile touch targets, bottom tab bar with text labels and thin active underline, plain copy without exclamation marks.
+
+### Verification Evidence
+
+#### Grep Check (Gradients / Purple / Indigo / Blur / `rounded-2xl`)
+```text
+CLEAN: zero forbidden gradient/purple/indigo/blur/rounded-2xl classes found
+```
+
+#### `npm test`
+```text
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+```
+
+#### `npm run build`
+```text
+✓ Compiled successfully in 3.6s
+  Running TypeScript ...
+  Finished TypeScript in 7.0s ...
+  ✓ Generating static pages using 11 workers (9/9) in 621ms
+```
+
+#### Screenshots (`docs/screenshots/`)
+Captured at `375x812` and `1280x800` with 0 console errors, 0 failed network requests (>=400), and 0 horizontal overflow:
+- Mobile (`375x812`): `375-landing.png`, `375-create-trip.png`, `375-route.png`, `375-expenses.png`, `375-add-expense.png`, `375-balances.png`, `375-people.png`, `375-summary.png`
+- Desktop (`1280x800`): `1280-landing-create.png`, `1280-route.png`, `1280-expenses.png`, `1280-add-expense.png`, `1280-balances.png`, `1280-people.png`, `1280-summary.png`
+
 

@@ -7,7 +7,7 @@ export function Card({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`rounded-2xl border border-slate-200 bg-white shadow-xs ${className}`}
+      className={`rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] ${className}`}
       {...props}
     >
       {children}
@@ -22,7 +22,7 @@ export function CardHeader({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 ${className}`}
+      className={`px-4 py-3 border-b border-[var(--border-rule)] flex items-center justify-between gap-2 ${className}`}
       {...props}
     >
       {children}
@@ -37,7 +37,7 @@ export function CardTitle({
 }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={`text-base font-semibold text-slate-900 ${className}`}
+      className={`font-serif text-[16px] font-semibold text-[var(--text-ink)] ${className}`}
       {...props}
     >
       {children}

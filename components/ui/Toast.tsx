@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export interface ToastMessage {
   id: number;
@@ -21,26 +21,21 @@ export function ToastBanner({
   return (
     <div className="fixed bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50">
       <div
-        className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 shadow-lg ${
+        className={`flex items-center justify-between gap-3 rounded-[6px] border px-4 py-3 bg-[var(--bg-surface)] ${
           isError
-            ? 'bg-rose-50 border-rose-200 text-rose-900'
-            : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            ? 'border-[var(--color-negative)] text-[var(--color-negative)]'
+            : 'border-[var(--color-positive)] text-[var(--color-positive)]'
         }`}
         role="status"
       >
-        {isError ? (
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
-        ) : (
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
-        )}
-        <p className="text-sm font-medium flex-1">{toast.text}</p>
+        <p className="text-[14px] font-medium flex-1">{toast.text}</p>
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded p-0.5 hover:bg-black/5 cursor-pointer"
+          className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-[4px] hover:bg-[var(--bg-paper)] cursor-pointer"
           aria-label="Dismiss message"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" strokeWidth={1.5} />
         </button>
       </div>
     </div>

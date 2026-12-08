@@ -1,16 +1,27 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { DM_Sans, IBM_Plex_Mono, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({
-  variable: '--font-inter',
+const dmSans = DM_Sans({
+  variable: '--font-dm-sans',
+  subsets: ['latin'],
+});
+
+const sourceSerif = Source_Serif_4({
+  variable: '--font-source-serif',
+  subsets: ['latin'],
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: '--font-ibm-plex-mono',
+  weight: ['400', '500', '600'],
   subsets: ['latin'],
 });
 
 export const metadata: Metadata = {
-  title: 'TripSplit — Collaborative Group Trip Planner & Expense Splitter',
+  title: 'TripSplit — Group Route & Expense Timetable',
   description:
-    'Plan multi-stop routes, track shared expenses with late-joiner fairness, and settle up in minimal transactions.',
+    'Multi-stop trip timetable, shared expense ledger, and deterministic settlement plan.',
 };
 
 export default function RootLayout({
@@ -19,8 +30,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full bg-slate-50 text-slate-900 font-sans">
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${sourceSerif.variable} ${ibmPlexMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-[var(--bg-paper)] text-[var(--text-ink)] font-sans text-[14px]">
         {children}
       </body>
     </html>

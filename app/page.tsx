@@ -2,9 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Compass, MapPin, Sparkles, Users } from 'lucide-react';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -31,6 +29,7 @@ export default function LandingPage() {
     setStartDate((prev) => prev || today);
     setEndDate((prev) => prev || today);
   }, []);
+
   const [currency, setCurrency] = useState('INR');
   const [creatorName, setCreatorName] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
@@ -71,7 +70,7 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setCreateError(
-        err instanceof Error ? err.message : 'Could not create trip. Please try again.',
+        err instanceof Error ? err.message : 'Could not create trip. Check the fields and try again.',
       );
     } finally {
       setCreateLoading(false);
@@ -97,7 +96,7 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setJoinError(
-        err instanceof Error ? err.message : 'Could not join trip. Check your code.',
+        err instanceof Error ? err.message : 'Could not join trip. Verify the 6-character code.',
       );
     } finally {
       setJoinLoading(false);
@@ -117,7 +116,7 @@ export default function LandingPage() {
       router.push(`/trip/${data.tripId}`);
     } catch (err) {
       setDemoError(
-        err instanceof Error ? err.message : 'Could not load demo trip.',
+        err instanceof Error ? err.message : 'Could not load demo trip. Try again.',
       );
     } finally {
       setDemoLoading(false);
@@ -125,76 +124,58 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <Compass className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-slate-900">
-                TripSplit
-              </span>
-              <p className="text-xs text-slate-500 hidden sm:block">
-                Collaborative routes &amp; fair group expenses
-              </p>
-            </div>
+    <div className="min-h-screen bg-[var(--bg-paper)]">
+      <header className="border-b border-[var(--border-rule)] bg-[var(--bg-surface)]">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
+          <div className="flex items-baseline gap-3">
+            <span className="font-serif text-[20px] font-semibold tracking-tight text-[var(--text-ink)]">
+              TripSplit
+            </span>
+            <span className="hidden sm:inline text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
+              Route &amp; Expense Ledger
+            </span>
           </div>
-          <Badge variant="primary">Multi-User Live</Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleDemoTrip}
+            loading={demoLoading}
+          >
+            Try the demo trip
+          </Button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 space-y-8">
-        {/* Hero + Demo CTA */}
-        <section className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-600 to-indigo-700 p-6 sm:p-8 text-white shadow-sm">
-          <div className="max-w-2xl space-y-3">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Plan the route together. Split every rupee fairly.
-            </h1>
-            <p className="text-sm sm:text-base text-indigo-100">
-              Build a multi-stop itinerary, handle late joiners or early leavers
-              automatically, and settle up in the fewest possible payments.
+      <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8 space-y-6">
+        <section className="border-b border-[var(--border-rule)] pb-5 space-y-1.5">
+          <h1 className="font-serif text-[28px] leading-tight font-semibold text-[var(--text-ink)]">
+            Group trip timetable and shared ledger
+          </h1>
+          <p className="text-[14px] text-[var(--text-muted)] max-w-2xl">
+            Track stops, split expenses by who was actually on the trip each day, and settle in minimal payments.
+          </p>
+          {demoError && (
+            <p className="pt-1 text-[12px] text-[var(--color-negative)]">
+              {demoError}
             </p>
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={handleDemoTrip}
-                loading={demoLoading}
-                className="bg-white text-indigo-700 border-0 hover:bg-indigo-50"
-              >
-                <Sparkles className="h-4 w-4" />
-                Try the demo trip
-              </Button>
-              <span className="text-xs text-indigo-100">
-                Loads 6-day Rajasthan Trip as Aman (4 members, 5 stops, 7 expenses)
-              </span>
-            </div>
-            {demoError && (
-              <p className="rounded-xl bg-rose-500/20 border border-rose-300/40 px-3 py-2 text-xs text-white">
-                {demoError}
-              </p>
-            )}
-          </div>
+          )}
         </section>
 
-        {/* Create + Join grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
           {/* Create Trip Form */}
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-indigo-600" />
-                Create a trip
-              </CardTitle>
+              <CardTitle>Create a trip</CardTitle>
+              <span className="text-[12px] text-[var(--text-muted)]">
+                New ledger
+              </span>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateTrip} className="space-y-4">
                 <Input
                   id="trip-name"
                   label="Trip name"
-                  placeholder="e.g. Rajasthan Roadtrip"
+                  placeholder="Rajasthan Roadtrip"
                   value={tripName}
                   onChange={(e) => setTripName(e.target.value)}
                   required
@@ -203,7 +184,7 @@ export default function LandingPage() {
                   <Input
                     id="trip-origin"
                     label="Origin"
-                    placeholder="e.g. Delhi"
+                    placeholder="Delhi"
                     value={origin}
                     onChange={(e) => setOrigin(e.target.value)}
                     required
@@ -211,7 +192,7 @@ export default function LandingPage() {
                   <Input
                     id="trip-destination"
                     label="Destination"
-                    placeholder="e.g. Udaipur"
+                    placeholder="Udaipur"
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
                     required
@@ -241,62 +222,65 @@ export default function LandingPage() {
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
                   >
-                    <option value="INR">INR (₹)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="EUR">EUR (€)</option>
-                    <option value="GBP">GBP (£)</option>
+                    <option value="INR">INR</option>
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="JPY">JPY</option>
                   </Select>
                 </div>
                 <Input
                   id="creator-name"
                   label="Your name"
-                  placeholder="e.g. Aman"
+                  placeholder="Aman"
+                  maxLength={40}
                   value={creatorName}
                   onChange={(e) => setCreatorName(e.target.value)}
                   required
                 />
                 {createError && (
-                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                  <p className="rounded-[6px] border border-[var(--color-negative)] bg-[#F7E9E6] px-3 py-2 text-[12px] text-[var(--color-negative)]">
                     {createError}
                   </p>
                 )}
                 <Button type="submit" loading={createLoading} className="w-full">
-                  Create trip &amp; get invite code
+                  Create trip
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           {/* Join with code */}
-          <Card className="lg:col-span-2 h-fit">
+          <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-emerald-600" />
-                Join with code
-              </CardTitle>
+              <CardTitle>Join with code</CardTitle>
+              <span className="text-[12px] text-[var(--text-muted)]">
+                Existing trip
+              </span>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleJoinTrip} className="space-y-4">
                 <Input
                   id="join-code"
                   label="6-character trip code"
-                  placeholder="e.g. RAJ26A"
+                  placeholder="RAJ26A"
                   value={joinCode}
                   maxLength={6}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  className="uppercase tracking-widest font-mono"
+                  className="font-mono uppercase tracking-widest"
                   required
                 />
                 <Input
                   id="join-name"
                   label="Your display name"
-                  placeholder="e.g. Neha"
+                  placeholder="Neha"
+                  maxLength={40}
                   value={joinName}
                   onChange={(e) => setJoinName(e.target.value)}
                   required
                 />
                 {joinError && (
-                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                  <p className="rounded-[6px] border border-[var(--color-negative)] bg-[#F7E9E6] px-3 py-2 text-[12px] text-[var(--color-negative)]">
                     {joinError}
                   </p>
                 )}

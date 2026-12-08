@@ -1,26 +1,9 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  ArrowDown,
-  ArrowUp,
-  Bike,
-  Bus,
-  Car,
-  Clock,
-  Footprints,
-  MapPin,
-  Pencil,
-  Plane,
-  Plus,
-  TrainFront,
-  Trash2,
-} from 'lucide-react';
-import {
-  Badge,
   Button,
-  Card,
-  CardContent,
   EmptyState,
   Input,
   Modal,
@@ -29,26 +12,22 @@ import {
 import { ApiError, apiFetch } from '@/lib/client/api';
 import type { StopRow, TravelMode, TripRow } from '@/lib/api/types';
 
-const MODE_OPTIONS: Array<{
-  value: TravelMode;
-  label: string;
-  icon: typeof Car;
-}> = [
-  { value: 'car', label: 'Car / Cab', icon: Car },
-  { value: 'bus', label: 'Bus', icon: Bus },
-  { value: 'train', label: 'Train', icon: TrainFront },
-  { value: 'flight', label: 'Flight', icon: Plane },
-  { value: 'bike', label: 'Bike', icon: Bike },
-  { value: 'walk', label: 'Walk', icon: Footprints },
+const MODE_OPTIONS: Array<{ value: TravelMode; label: string }> = [
+  { value: 'car', label: 'CAB' },
+  { value: 'bus', label: 'BUS' },
+  { value: 'train', label: 'TRAIN' },
+  { value: 'flight', label: 'FLIGHT' },
+  { value: 'bike', label: 'BIKE' },
+  { value: 'walk', label: 'WALK' },
 ];
 
 function formatStay(minutes: number | null): string | null {
   if (minutes === null || minutes <= 0) return null;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m}m stay`;
-  if (m === 0) return `${h}h stay`;
-  return `${h}h ${m}m stay`;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
 }
 
 function formatDateTimeShort(iso: string | null): string | null {
@@ -113,7 +92,7 @@ export function RouteTab({
       }
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not update travel mode.',
+        err instanceof Error ? err.message : 'Could not update travel mode. Reload and try again.',
       );
     } finally {
       setBusyStopId(null);
@@ -135,7 +114,7 @@ export function RouteTab({
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not reorder stop.',
+        err instanceof Error ? err.message : 'Could not reorder stop. Try again.',
       );
     } finally {
       setBusyStopId(null);
@@ -147,7 +126,7 @@ export function RouteTab({
     try {
       await apiFetch(`/api/stops/${stop.id}`, { method: 'DELETE' }, memberId);
       await onRefresh();
-      showToast('success', `Removed "${stop.name}" from route.`);
+      showToast('success', `Removed ${stop.name} from the route.`);
     } catch (err) {
       showToast(
         'error',
@@ -181,11 +160,11 @@ export function RouteTab({
       setNewStay('');
       setNewNotes('');
       await onRefresh();
-      showToast('success', 'Stop added to route.');
+      showToast('success', 'Stop added.');
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not add stop.',
+        err instanceof Error ? err.message : 'Could not add stop. Check the name and try again.',
       );
     } finally {
       setAddLoading(false);
@@ -237,185 +216,197 @@ export function RouteTab({
   if (stops.length === 0) {
     return (
       <EmptyState
-        icon={<MapPin className="h-6 w-6" />}
         title="No stops on this route yet"
-        description="Add stops to plan your group itinerary."
+        description="Stops will appear here once the route is initialized."
       />
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Trip Route ({stops.length} stops)
-          </h2>
-          <p className="text-xs text-slate-500">
-            Tap any travel chip between stops to switch transport mode.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-baseline justify-between border-b border-[var(--border-rule)] pb-2">
+        <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+          Route Timetable
+        </h2>
+        <span className="font-money text-[12px] text-[var(--text-muted)]">
+          {stops.length} stops
+        </span>
       </div>
 
-      <div className="space-y-1">
+      {/* Transit-line diagram */}
+      <div className="rounded-[8px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-4 py-2">
         {stops.map((stop, idx) => {
           const isFirst = idx === 0;
           const isLast = idx === stops.length - 1;
           const stayLabel = formatStay(stop.stay_minutes);
           const arriveLabel = formatDateTimeShort(stop.arrive_at);
           const departLabel = formatDateTimeShort(stop.depart_at);
-          const modeInfo = MODE_OPTIONS.find((m) => m.value === stop.mode_to_next);
-          const ModeIcon = modeInfo?.icon ?? Car;
+          const modeLabel =
+            MODE_OPTIONS.find((m) => m.value === stop.mode_to_next)?.label ??
+            'SET MODE';
           const isBusy = busyStopId === stop.id;
 
           return (
-            <div key={stop.id} className="space-y-1">
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                          isFirst
-                            ? 'bg-indigo-600 text-white'
-                            : isLast
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {idx + 1}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-semibold text-slate-900 truncate">
-                            {stop.name}
-                          </h3>
-                          {isFirst && <Badge variant="primary">Origin</Badge>}
-                          {isLast && <Badge variant="success">Destination</Badge>}
-                          {stayLabel && (
-                            <Badge variant="neutral">
-                              <Clock className="h-3 w-3" />
-                              {stayLabel}
-                            </Badge>
-                          )}
-                        </div>
-                        {(arriveLabel || departLabel) && (
-                          <p className="text-xs text-slate-500">
-                            {arriveLabel ? `Arrive ${arriveLabel}` : ''}
-                            {arriveLabel && departLabel ? ' · ' : ''}
-                            {departLabel ? `Depart ${departLabel}` : ''}
-                          </p>
-                        )}
-                        {stop.notes && (
-                          <p className="text-xs text-slate-600">{stop.notes}</p>
-                        )}
-                      </div>
+            <div key={stop.id} className="relative pl-6">
+              {/* Vertical transit line segment */}
+              {!isLast && (
+                <div
+                  className="absolute left-[7px] top-6 bottom-0 w-[2px] bg-[var(--border-rule)]"
+                  aria-hidden="true"
+                />
+              )}
+              {!isFirst && (
+                <div
+                  className="absolute left-[7px] top-0 h-5 w-[2px] bg-[var(--border-rule)]"
+                  aria-hidden="true"
+                />
+              )}
+
+              {/* Filled station dot */}
+              <div
+                className={`absolute left-[2px] top-5 h-3 w-3 rounded-full ${
+                  isFirst || isLast
+                    ? 'bg-[var(--color-primary)]'
+                    : 'bg-[var(--text-ink)]'
+                }`}
+                aria-hidden="true"
+              />
+
+              {/* Flat stop row */}
+              <div
+                className={`py-3.5 ${
+                  !isLast ? 'border-b border-dashed border-[var(--border-rule)]' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h3 className="text-[16px] font-semibold text-[var(--text-ink)]">
+                        {stop.name}
+                      </h3>
+                      <span className="text-[12px] uppercase tracking-wider text-[var(--text-muted)]">
+                        {isFirst ? 'Origin' : isLast ? 'Destination' : `Stop ${idx + 1}`}
+                      </span>
+                      {stayLabel && (
+                        <span className="font-money text-[12px] text-[var(--text-muted)]">
+                          · {stayLabel}
+                        </span>
+                      )}
                     </div>
 
-                    {!isClosed && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isFirst || isBusy}
-                          onClick={() => handleMove(stop, idx - 1)}
-                          aria-label={`Move ${stop.name} up`}
+                    {(arriveLabel || departLabel) && (
+                      <p className="font-money text-[12px] text-[var(--text-muted)]">
+                        {arriveLabel ? `Arr ${arriveLabel}` : ''}
+                        {arriveLabel && departLabel ? ' · ' : ''}
+                        {departLabel ? `Dep ${departLabel}` : ''}
+                      </p>
+                    )}
+
+                    {stop.notes && (
+                      <p className="text-[14px] text-[var(--text-muted)]">
+                        {stop.notes}
+                      </p>
+                    )}
+
+                    {!isClosed && !isLast && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setAddAfterStop(stop)}
+                          className="inline-flex items-center gap-1 min-h-[36px] text-[12px] font-medium text-[var(--color-primary)] hover:underline cursor-pointer"
                         >
-                          <ArrowUp className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isLast || isBusy}
-                          onClick={() => handleMove(stop, idx + 1)}
-                          aria-label={`Move ${stop.name} down`}
-                        >
-                          <ArrowDown className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => openEditModal(stop)}
-                          aria-label={`Edit ${stop.name}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        {!isFirst && !isLast && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() => handleDelete(stop)}
-                            className="text-rose-600 hover:bg-rose-50"
-                            aria-label={`Delete ${stop.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
+                          <Plus className="h-4 w-4" strokeWidth={1.5} />
+                          Add stop after
+                        </button>
                       </div>
                     )}
                   </div>
 
-                  {!isClosed && !isLast && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex justify-end">
+                  {!isClosed && (
+                    <div className="flex items-center gap-0.5 shrink-0">
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setAddAfterStop(stop)}
+                        disabled={isFirst || isBusy}
+                        onClick={() => handleMove(stop, idx - 1)}
+                        aria-label={`Move ${stop.name} up`}
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add stop after this
+                        <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isLast || isBusy}
+                        onClick={() => handleMove(stop, idx + 1)}
+                        aria-label={`Move ${stop.name} down`}
+                      >
+                        <ArrowDown className="h-4 w-4" strokeWidth={1.5} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => openEditModal(stop)}
+                        aria-label={`Edit ${stop.name}`}
+                      >
+                        <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                      </Button>
+                      {!isFirst && !isLast && (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => handleDelete(stop)}
+                          aria-label={`Delete ${stop.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                        </Button>
+                      )}
                     </div>
                   )}
-                </CardContent>
-              </Card>
-
-              {/* Leg connector & travel mode chip */}
-              {!isLast && (
-                <div className="relative flex flex-col items-center py-1">
-                  <div className="h-3 w-0.5 bg-slate-200" />
-                  <button
-                    type="button"
-                    disabled={isClosed || isBusy}
-                    onClick={() =>
-                      setModePickerStopId(
-                        modePickerStopId === stop.id ? null : stop.id,
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-2xs hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-70 cursor-pointer"
-                  >
-                    <ModeIcon className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>{modeInfo?.label ?? 'Set travel mode'}</span>
-                  </button>
-
-                  {modePickerStopId === stop.id && (
-                    <div className="mt-1.5 flex flex-wrap justify-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-md z-10">
-                      {MODE_OPTIONS.map((opt) => {
-                        const OptIcon = opt.icon;
-                        const active = stop.mode_to_next === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => handleModeChange(stop, opt.value)}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                              active
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                          >
-                            <OptIcon className="h-3.5 w-3.5" />
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="h-3 w-0.5 bg-slate-200" />
                 </div>
-              )}
+
+                {/* Travel mode small-caps label on the transit line */}
+                {!isLast && (
+                  <div className="mt-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isClosed || isBusy}
+                      onClick={() =>
+                        setModePickerStopId(
+                          modePickerStopId === stop.id ? null : stop.id,
+                        )
+                      }
+                      className="min-h-[36px] text-[12px] font-medium uppercase tracking-widest text-[var(--color-primary)] hover:underline disabled:text-[var(--text-muted)] disabled:no-underline cursor-pointer"
+                    >
+                      {modeLabel}
+                      {stayLabel ? ` · ${stayLabel}` : ''}
+                    </button>
+
+                    {modePickerStopId === stop.id && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 rounded-[6px] border border-[var(--border-rule)] bg-[var(--bg-paper)] p-2">
+                        {MODE_OPTIONS.map((opt) => {
+                          const active = stop.mode_to_next === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => handleModeChange(stop, opt.value)}
+                              className={`min-h-[36px] rounded-[6px] border px-2.5 text-[12px] font-medium tracking-wider cursor-pointer ${
+                                active
+                                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--bg-paper)]'
+                                  : 'border-[var(--border-rule)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[#EDE6D8]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -431,7 +422,7 @@ export function RouteTab({
           <Input
             id="new-stop-name"
             label="Stop name"
-            placeholder="e.g. Ajmer"
+            placeholder="Ajmer"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             required
@@ -441,14 +432,14 @@ export function RouteTab({
             label="Planned stay (minutes, optional)"
             type="number"
             min={0}
-            placeholder="e.g. 180"
+            placeholder="180"
             value={newStay}
             onChange={(e) => setNewStay(e.target.value)}
           />
           <Textarea
             id="new-stop-notes"
             label="Notes (optional)"
-            placeholder="Things to see or booking info..."
+            placeholder="Quick stopover or booking details"
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
           />

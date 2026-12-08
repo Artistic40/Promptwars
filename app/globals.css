@@ -1,10 +1,29 @@
 @import "tailwindcss";
 
+:root {
+  --bg-paper: #F6F1E7;
+  --bg-surface: #FFFDF8;
+  --text-ink: #1B2430;
+  --text-muted: #6B7280;
+  --border-rule: #D9D2C3;
+  --color-primary: #1F4D3A;
+  --color-accent: #C4572B;
+  --color-positive: #2E7D4F;
+  --color-negative: #B3402A;
+}
+
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+}
+
+.font-money {
+  font-family: var(--font-ibm-plex-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }

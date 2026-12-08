@@ -14,7 +14,7 @@ interface FieldWrapperProps {
 }
 
 const baseInputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-500';
+  'w-full min-h-[44px] rounded-[6px] border border-[var(--border-rule)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] text-[var(--text-ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--color-primary)] focus:outline-none disabled:bg-[#EDE6D8] disabled:text-[var(--text-muted)]';
 
 export function Input({
   label,
@@ -25,19 +25,19 @@ export function Input({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & FieldWrapperProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={id} className="block text-[12px] font-medium text-[var(--text-ink)]">
           {label}
         </label>
       )}
       <input
         id={id}
-        className={`${baseInputClass} ${error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''} ${className}`}
+        className={`${baseInputClass} ${error ? 'border-[var(--color-negative)]' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="text-xs text-rose-600">{error}</p>}
-      {!error && hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {error && <p className="text-[12px] text-[var(--color-negative)]">{error}</p>}
+      {!error && hint && <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>}
     </div>
   );
 }
@@ -52,21 +52,21 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & FieldWrapperProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={id} className="block text-[12px] font-medium text-[var(--text-ink)]">
           {label}
         </label>
       )}
       <select
         id={id}
-        className={`${baseInputClass} ${error ? 'border-rose-400' : ''} ${className}`}
+        className={`${baseInputClass} ${error ? 'border-[var(--color-negative)]' : ''} ${className}`}
         {...props}
       >
         {children}
       </select>
-      {error && <p className="text-xs text-rose-600">{error}</p>}
-      {!error && hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {error && <p className="text-[12px] text-[var(--color-negative)]">{error}</p>}
+      {!error && hint && <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>}
     </div>
   );
 }
@@ -80,19 +80,19 @@ export function Textarea({
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & FieldWrapperProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+        <label htmlFor={id} className="block text-[12px] font-medium text-[var(--text-ink)]">
           {label}
         </label>
       )}
       <textarea
         id={id}
-        className={`${baseInputClass} min-h-[80px] ${error ? 'border-rose-400' : ''} ${className}`}
+        className={`${baseInputClass} min-h-[80px] ${error ? 'border-[var(--color-negative)]' : ''} ${className}`}
         {...props}
       />
-      {error && <p className="text-xs text-rose-600">{error}</p>}
-      {!error && hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {error && <p className="text-[12px] text-[var(--color-negative)]">{error}</p>}
+      {!error && hint && <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>}
     </div>
   );
 }

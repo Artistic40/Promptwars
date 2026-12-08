@@ -1,12 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
   Card,
-  CardContent,
   EmptyState,
 } from '@/components/ui';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '@/lib/money';
@@ -65,11 +64,11 @@ export function ExpensesTab({
     try {
       await apiFetch(`/api/expenses/${expense.id}`, { method: 'DELETE' }, memberId);
       await onRefresh();
-      showToast('success', `Deleted "${expense.title}".`);
+      showToast('success', `Deleted ${expense.title}.`);
     } catch (err) {
       showToast(
         'error',
-        err instanceof Error ? err.message : 'Could not delete expense.',
+        err instanceof Error ? err.message : 'Could not delete expense. Try again.',
       );
     } finally {
       setDeletingId(null);
@@ -78,36 +77,10 @@ export function ExpensesTab({
 
   return (
     <div className="space-y-4">
-      {/* Category filter chips */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setFilterCategory('all')}
-            className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer shrink-0 ${
-              filterCategory === 'all'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            All ({expenses.length})
-          </button>
-          {EXPENSE_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilterCategory(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-medium capitalize cursor-pointer shrink-0 ${
-                filterCategory === cat
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
+      <div className="flex items-baseline justify-between border-b border-[var(--border-rule)] pb-2">
+        <h2 className="font-serif text-[20px] font-semibold text-[var(--text-ink)]">
+          Expense Ledger
+        </h2>
         {!isClosed && (
           <Button
             size="sm"
@@ -117,19 +90,47 @@ export function ExpensesTab({
             }}
             className="hidden sm:inline-flex"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
             Add expense
           </Button>
         )}
       </div>
 
+      {/* Category filter tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setFilterCategory('all')}
+          className={`min-h-[36px] rounded-[6px] border px-3 text-[12px] font-medium cursor-pointer shrink-0 ${
+            filterCategory === 'all'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--bg-paper)]'
+              : 'border-[var(--border-rule)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[#EDE6D8]'
+          }`}
+        >
+          All ({expenses.length})
+        </button>
+        {EXPENSE_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setFilterCategory(cat)}
+            className={`min-h-[36px] rounded-[6px] border px-3 text-[12px] font-medium capitalize cursor-pointer shrink-0 ${
+              filterCategory === cat
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--bg-paper)]'
+                : 'border-[var(--border-rule)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:bg-[#EDE6D8]'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
       {groupedByDate.length === 0 ? (
         <EmptyState
-          icon={<Receipt className="h-6 w-6" />}
-          title="No expenses yet"
+          title="No expenses yet. Add the first one."
           description={
             filterCategory === 'all'
-              ? 'Add your first shared expense to start tracking balances.'
+              ? 'Shared costs recorded here update balances and the settlement plan.'
               : `No ${filterCategory} expenses recorded.`
           }
           action={
@@ -140,56 +141,64 @@ export function ExpensesTab({
                   setModalOpen(true);
                 }}
               >
-                <Plus className="h-4 w-4" />
                 Add expense
               </Button>
             ) : undefined
           }
         />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {groupedByDate.map(([date, items]) => (
-            <div key={date} className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 px-1">
-                {formatDateShort(date)} ({date})
-              </h3>
-              <div className="space-y-2">
-                {items.map((exp) => {
-                  const shares = exp.expense_shares ?? [];
-                  const hasOverride = shares.some((s) => s.is_override);
-                  const payerName = memberNameById.get(exp.paid_by) ?? 'Member';
+            <div key={date} className="space-y-1.5">
+              <div className="flex items-baseline justify-between px-1">
+                <h3 className="text-[12px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  {formatDateShort(date)}
+                </h3>
+                <span className="font-money text-[12px] text-[var(--text-muted)]">
+                  {date}
+                </span>
+              </div>
 
-                  return (
-                    <Card key={exp.id}>
-                      <CardContent className="p-4 flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-1.5">
+              <Card>
+                <div className="divide-y divide-[var(--border-rule)]">
+                  {items.map((exp) => {
+                    const shares = exp.expense_shares ?? [];
+                    const hasOverride = shares.some((s) => s.is_override);
+                    const payerName = memberNameById.get(exp.paid_by) ?? 'Member';
+
+                    return (
+                      <div
+                        key={exp.id}
+                        className="px-4 py-3 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-900">
+                            <span className="text-[16px] font-medium text-[var(--text-ink)]">
                               {exp.title}
                             </span>
                             <Badge variant="neutral" className="capitalize">
                               {exp.category}
                             </Badge>
                             {exp.is_fixed && (
-                              <Badge variant="primary">Fixed cost</Badge>
+                              <Badge variant="primary">Fixed</Badge>
                             )}
                             {hasOverride && (
                               <Badge variant="warning">Included by admin</Badge>
                             )}
                           </div>
-                          <p className="text-xs text-slate-600">
-                            Paid by <span className="font-medium">{payerName}</span> ·{' '}
-                            Split {exp.split_type} among {shares.length}{' '}
+                          <p className="text-[12px] text-[var(--text-muted)]">
+                            Paid by <span className="text-[var(--text-ink)] font-medium">{payerName}</span> ·{' '}
+                            {exp.split_type} split among {shares.length}{' '}
                             {shares.length === 1 ? 'person' : 'people'}
                           </p>
                         </div>
 
                         <div className="shrink-0 text-right space-y-1">
-                          <p className="text-base font-bold text-slate-900">
+                          <p className="font-money text-[16px] font-semibold text-[var(--text-ink)]">
                             {formatCurrency(Number(exp.amount_minor), trip.currency)}
                           </p>
                           {!isClosed && (
-                            <div className="flex items-center justify-end gap-1">
+                            <div className="flex items-center justify-end gap-0.5">
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -199,44 +208,43 @@ export function ExpensesTab({
                                 }}
                                 aria-label={`Edit ${exp.title}`}
                               >
-                                <Pencil className="h-3.5 w-3.5" />
+                                <Pencil className="h-4 w-4" strokeWidth={1.5} />
                               </Button>
                               <Button
-                                variant="ghost"
+                                variant="danger"
                                 size="sm"
                                 disabled={deletingId === exp.id}
                                 onClick={() => handleDelete(exp)}
-                                className="text-rose-600 hover:bg-rose-50"
                                 aria-label={`Delete ${exp.title}`}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                               </Button>
                             </div>
                           )}
                         </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
             </div>
           ))}
         </div>
       )}
 
-      {/* Mobile floating action button */}
+      {/* Mobile Add expense button */}
       {!isClosed && (
-        <button
-          type="button"
-          onClick={() => {
-            setEditingExpense(null);
-            setModalOpen(true);
-          }}
-          className="sm:hidden fixed bottom-20 right-4 z-20 flex h-12 items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Add expense
-        </button>
+        <div className="sm:hidden fixed bottom-16 right-4 z-20">
+          <Button
+            onClick={() => {
+              setEditingExpense(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            Add expense
+          </Button>
+        </div>
       )}
 
       <ExpenseFormModal

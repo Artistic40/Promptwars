@@ -13,19 +13,19 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 shadow-sm disabled:bg-indigo-300',
+    'bg-[var(--color-primary)] text-[var(--bg-paper)] border border-[var(--color-primary)] hover:opacity-90 disabled:opacity-50',
   secondary:
-    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 active:bg-slate-100 shadow-xs disabled:text-slate-400',
+    'bg-[var(--bg-surface)] text-[var(--text-ink)] border border-[var(--border-rule)] hover:bg-[var(--bg-paper)] disabled:text-[var(--text-muted)]',
   ghost:
-    'bg-transparent text-slate-600 hover:bg-slate-100 active:bg-slate-200 disabled:text-slate-300',
+    'bg-transparent text-[var(--text-ink)] border border-transparent hover:bg-[#EDE6D8] disabled:text-[var(--text-muted)]',
   danger:
-    'bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 shadow-sm disabled:bg-rose-300',
+    'bg-transparent text-[var(--color-accent)] border border-transparent hover:bg-[#F5E6DF] disabled:opacity-50',
 };
 
 const sizeClasses: Record<Size, string> = {
-  sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-  md: 'h-10 px-4 text-sm rounded-xl gap-2',
-  lg: 'h-11 px-5 text-base rounded-xl gap-2',
+  sm: 'min-h-[44px] sm:min-h-[34px] px-3 text-[12px] rounded-[6px] gap-1.5',
+  md: 'min-h-[44px] px-4 text-[14px] rounded-[6px] gap-2',
+  lg: 'min-h-[44px] px-5 text-[14px] rounded-[6px] gap-2',
 };
 
 export function Button({
@@ -42,7 +42,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center justify-center font-medium transition-opacity cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     >
       {loading && (
