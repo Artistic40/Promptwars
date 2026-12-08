@@ -576,3 +576,10 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - `POST /api/trips/[id]/payments returns 201 on a closed trip` — PASS (27ms)
   - `POST /api/trips/[id]/expenses still returns 409 on a closed trip` — PASS (3ms)
   - Full suite: `5 passed (5)`, `39 passed (39)`.
+
+## Step 5: B7 — Preserve Closed-Trip Message on HTTP 409 in ExpenseFormModal
+- Added `formatConflictErrorMessage(message)` in `lib/client/expense-ux.ts`: returns `message` when it includes `'closed'` (case-insensitive), otherwise `'Someone else changed this. Your changes are still here.'`.
+- Updated `components/trip/ExpenseFormModal.tsx` 409 catch block to use `formatConflictErrorMessage(err.message)`.
+- Added Vitest unit test in `lib/client/__tests__/expense-ux.test.ts`:
+  - `formatConflictErrorMessage preserves closed-trip 409 messages and rewrites version conflicts` — PASS (1ms)
+  - Full suite: `5 passed (5)`, `40 passed (40)`.

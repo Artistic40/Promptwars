@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatConflictErrorMessage,
   formatGroupedAmount,
   isDuplicateExpense,
   sanitizeAmountInput,
@@ -57,5 +58,14 @@ describe('expense UX helpers', () => {
         existing,
       ),
     ).toBe(false);
+  });
+
+  it('formatConflictErrorMessage preserves closed-trip 409 messages and rewrites version conflicts', () => {
+    expect(formatConflictErrorMessage('This trip is closed. Reopen it first to edit.')).toBe(
+      'This trip is closed. Reopen it first to edit.',
+    );
+    expect(formatConflictErrorMessage('Version mismatch on expense')).toBe(
+      'Someone else changed this. Your changes are still here.',
+    );
   });
 });

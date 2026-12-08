@@ -95,3 +95,14 @@ export function isDuplicateExpense(
       e.title.trim().toLowerCase() === normTitle,
   );
 }
+
+/**
+ * Formats HTTP 409 error messages in ExpenseFormModal so closed-trip errors
+ * surface their real reason instead of a generic optimistic-lock conflict.
+ */
+export function formatConflictErrorMessage(message: string): string {
+  if (message.toLowerCase().includes('closed')) {
+    return message;
+  }
+  return 'Someone else changed this. Your changes are still here.';
+}

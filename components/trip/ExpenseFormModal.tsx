@@ -23,6 +23,7 @@ import {
 } from '@/lib/money';
 import { ApiError, apiFetch } from '@/lib/client/api';
 import {
+  formatConflictErrorMessage,
   formatGroupedAmount,
   isDuplicateExpense,
   sanitizeAmountInput,
@@ -490,7 +491,7 @@ export function ExpenseFormModal({
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         await onRefresh();
-        setError('Someone else changed this. Your changes are still here.');
+        setError(formatConflictErrorMessage(err.message));
         return;
       }
       setError(
