@@ -611,3 +611,14 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
 - Updated `components/trip/PeopleTab.tsx` (`shareInvite` and `copyLink`) to use `getInviteOrigin()` returning `process.env.NEXT_PUBLIC_APP_URL || window.location.origin`.
 - Verified via Playwright against `next start -p 3100` on fresh trip `LT-B10-*` with `pinned_note: "Meet at Gate 3 at 06:00 AM sharp"`:
   - `{"hasNote":true,"countAfterDismiss":0}`.
+
+## Step 10: Final Verification Gate
+- `npm run lint`: 0 lint errors introduced in any files touched during Steps 1–9 (only pre-existing `react-hooks/set-state-in-effect` and `audit/` warnings/errors remain in untouched sections).
+- `npx tsc --noEmit`: exit code 0.
+- `npm test`: `6 passed (6)`, `42 passed (42)` (including Fixture A `Aman +4900, Riya -1700, Karan -2900, Neha -300`).
+- `npm run build`: exit code 0.
+- Local multi-user verification against `next start -p 3000` (`audit/local/scenario-1.ts`, `scenario-3.ts`, `scenario-5.ts`):
+  - **Scenario 1**: 7/7 PASS, `ERRORS_OBSERVED (0): []`, `non200/201=0`, `shareMismatches=0`, `netBalanceSum=0`, `riyaDefaultJoined=2026-12-06`.
+  - **Scenario 3**: 6/6 PASS, `httpErrors: []`, `consoleErrors: []`, `pageErrors: []`, `raceDay5Status=400`, `FixtureA nets Aman=490000, Riya=-170000, Karan=-290000, Neha=-30000`.
+  - **Scenario 5**: 7/7 PASS, `http5xx: []`, `consoleErrors: []`, `pageErrors: []`, `halfSaved=0`, `wasWipedDuringClose=false`, `explainsClosed=true` (`"Trip is closed. Reopen the trip to make changes."`), `closedPaymentPostStatus=201`, `advanceBtnVisibleWhileClosed=true`, `wipedBySwrDuringFill=false`.
+- `audit/local/cleanup.ts`: `Deleted LT- trips count: 3`.
