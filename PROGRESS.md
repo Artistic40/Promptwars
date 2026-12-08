@@ -639,3 +639,13 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   - `information_schema.columns`:
     - `{"table_name":"members","column_name":"alight_stop_id","data_type":"uuid","is_nullable":"YES"}`
     - `{"table_name":"members","column_name":"board_stop_id","data_type":"uuid","is_nullable":"YES"}`
+
+## Follow-up Step 3: API + TYPES — Member Journey Validation
+- Added `board_stop_id` and `alight_stop_id` to `MemberRow` (`lib/api/types.ts`), `joinTripSchema` & `patchMemberSchema` (`lib/api/validation.ts`), `PATCH /api/members/[id]` (`app/api/members/[id]/route.ts`), and `POST /api/join` (`app/api/join/route.ts`).
+- Added shared server-side validation `validateMemberJourneyStops` in `lib/api/journey.ts` ensuring both stops belong to the trip and `boardPos <= alightPos` (returning HTTP 400 otherwise). Display-only; no changes to `lib/money` or eligibility/shares.
+- Added `lib/api/__tests__/member-journey.test.ts`:
+  - `PATCH /api/members/[id] accepts valid in-order stops` — PASS (22ms)
+  - `PATCH /api/members/[id] rejects a stop from another trip with 400` — PASS (4ms)
+  - `PATCH /api/members/[id] rejects reversed stop order (board > alight) with 400` — PASS (3ms)
+  - `POST /api/join accepts valid stops and rejects reversed stops with 400` — PASS (51ms)
+  - Full suite: `7 passed (7)`, `46 passed (46)`, including Fixture A (`Aman +4900, Riya -1700, Karan -2900, Neha -300`).

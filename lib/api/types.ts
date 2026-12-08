@@ -39,6 +39,8 @@ export interface MemberRow {
   left_on: string | null;
   is_guest?: boolean;
   covered_by?: string | null;
+  board_stop_id?: string | null;
+  alight_stop_id?: string | null;
   created_at: string;
 }
 

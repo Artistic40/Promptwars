@@ -9,6 +9,7 @@ import {
   requireOpenTrip,
 } from '@/lib/api/auth';
 import { patchMemberSchema } from '@/lib/api/validation';
+import { validateMemberJourneyStops } from '@/lib/api/journey';
 import type { MemberRow } from '@/lib/api/types';
 
 const uuidSchema = z.string().uuid();
@@ -51,14 +52,13 @@ export async function PATCH(
     return parsed.response;
   }
 
-  const isOnlySelfRename =
+  const isOnlySelfUpdate =
     auth.ctx.member.id === id &&
-    parsed.data.name !== undefined &&
     parsed.data.joined_on === undefined &&
     parsed.data.left_on === undefined &&
     parsed.data.role === undefined;
 
-  if (!isOnlySelfRename) {
+  if (!isOnlySelfUpdate) {
     const adminError = requireAdmin(auth.ctx.member);
     if (adminError) {
       return adminError;
@@ -114,10 +114,36 @@ export async function PATCH(
     }
   }
 
+  const nextBoardStopId =
+    parsed.data.board_stop_id !== undefined
+      ? parsed.data.board_stop_id
+      : (targetMember.board_stop_id ?? null);
+  const nextAlightStopId =
+    parsed.data.alight_stop_id !== undefined
+      ? parsed.data.alight_stop_id
+      : (targetMember.alight_stop_id ?? null);
+
+  if (
+    parsed.data.board_stop_id !== undefined ||
+    parsed.data.alight_stop_id !== undefined
+  ) {
+    const journeyCheck = await validateMemberJourneyStops(
+      supabase,
+      targetMember.trip_id,
+      nextBoardStopId,
+      nextAlightStopId,
+    );
+    if (!journeyCheck.ok) {
+      return journeyCheck.response;
+    }
+  }
+
   const updates: Record<string, unknown> = {
     joined_on: nextJoinedOn,
     left_on: nextLeftOn,
     role: nextRole,
+    board_stop_id: nextBoardStopId,
+    alight_stop_id: nextAlightStopId,
   };
   if (parsed.data.name !== undefined) {
     updates.name = parsed.data.name;

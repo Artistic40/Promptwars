@@ -85,6 +85,8 @@ export const joinTripSchema = z.object({
     .trim()
     .min(1, 'Display name is required')
     .max(40, 'Name must be 40 characters or fewer'),
+  board_stop_id: z.string().uuid().nullable().optional(),
+  alight_stop_id: z.string().uuid().nullable().optional(),
 });
 
 export const patchMemberSchema = z
@@ -98,13 +100,17 @@ export const patchMemberSchema = z
       .min(1, 'Display name is required')
       .max(40, 'Name must be 40 characters or fewer')
       .optional(),
+    board_stop_id: z.string().uuid().nullable().optional(),
+    alight_stop_id: z.string().uuid().nullable().optional(),
   })
   .refine(
     (data) =>
       data.joined_on !== undefined ||
       data.left_on !== undefined ||
       data.role !== undefined ||
-      data.name !== undefined,
+      data.name !== undefined ||
+      data.board_stop_id !== undefined ||
+      data.alight_stop_id !== undefined,
     { message: 'At least one field must be provided.' },
   );
 

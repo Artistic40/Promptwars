@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase';
 import { jsonError, parseJsonBody, requireOpenTrip, todayIsoDate } from '@/lib/api/auth';
 import { clampIsoDate } from '@/lib/time';
 import { joinTripSchema } from '@/lib/api/validation';
+import { validateMemberJourneyStops } from '@/lib/api/journey';
 import type { MemberRow, TripRow } from '@/lib/api/types';
 
 export async function POST(req: NextRequest) {
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
     return parsed.response;
   }
 
-  const { joinCode, name } = parsed.data;
+  const { joinCode, name, board_stop_id, alight_stop_id } = parsed.data;
   const supabase = getSupabaseAdmin();
 
   const { data: trip, error: tripError } = await supabase
@@ -54,6 +55,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (board_stop_id || alight_stop_id) {
+    const journeyCheck = await validateMemberJourneyStops(
+      supabase,
+      trip.id,
+      board_stop_id ?? null,
+      alight_stop_id ?? null,
+    );
+    if (!journeyCheck.ok) {
+      return journeyCheck.response;
+    }
+  }
+
   const { data: member, error: memberError } = await supabase
     .from('members')
     .insert({
@@ -61,6 +74,8 @@ export async function POST(req: NextRequest) {
       name,
       role: 'member',
       joined_on: clampIsoDate(todayIsoDate(), trip.start_date, trip.end_date),
+      board_stop_id: board_stop_id ?? null,
+      alight_stop_id: alight_stop_id ?? null,
     })
     .select('*')
     .single<MemberRow>();
