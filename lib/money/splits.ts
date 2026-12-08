@@ -6,6 +6,7 @@ function compareIds(a: string, b: string): number {
 
 /**
  * Split totalMinor equally among participantIds.
+ * Rejects empty participant lists, duplicate ids, and totalMinor <= 0.
  * Sorts participantIds deterministically (alphabetical by id);
  * the first `remainder` participants receive `base + 1` and the rest receive `base`.
  */
@@ -13,8 +14,8 @@ export function splitEqual(
   totalMinor: number,
   participantIds: readonly string[],
 ): Record<string, number> {
-  if (!Number.isSafeInteger(totalMinor) || totalMinor < 0) {
-    throw new Error(`totalMinor must be a non-negative integer, got ${totalMinor}.`);
+  if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) {
+    throw new Error(`totalMinor must be a positive integer, got ${totalMinor}.`);
   }
 
   if (participantIds.length === 0) {
@@ -51,17 +52,39 @@ export function splitEqual(
 }
 
 /**
- * Validate that exact shares are non-negative integers and sum exactly to totalMinor.
+ * Validate that exact shares are non-negative integers, contain no duplicates
+ * or unlisted participants (when participantIds is provided), and sum exactly to totalMinor.
  */
 export function validateExact(
   totalMinor: number,
   sharesMap: Record<string, number>,
+  participantIds?: readonly string[],
 ): ValidationResult {
-  if (!Number.isSafeInteger(totalMinor) || totalMinor < 0) {
+  if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) {
     return {
       valid: false,
-      error: `Total must be a non-negative integer, got ${totalMinor}.`,
+      error: `Total must be a positive integer, got ${totalMinor}.`,
     };
+  }
+
+  let allowedSet: Set<string> | null = null;
+  if (participantIds !== undefined) {
+    if (participantIds.length === 0) {
+      return {
+        valid: false,
+        error: 'At least one participant is required.',
+      };
+    }
+    allowedSet = new Set<string>();
+    for (const id of participantIds) {
+      if (allowedSet.has(id)) {
+        return {
+          valid: false,
+          error: `Duplicate participant id: "${id}".`,
+        };
+      }
+      allowedSet.add(id);
+    }
   }
 
   const entries = Object.entries(sharesMap);
@@ -74,6 +97,12 @@ export function validateExact(
 
   let sum = 0;
   for (const [memberId, share] of entries) {
+    if (allowedSet && !allowedSet.has(memberId)) {
+      return {
+        valid: false,
+        error: `Share provided for "${memberId}" who is not in the participant list.`,
+      };
+    }
     if (!Number.isSafeInteger(share) || share < 0) {
       return {
         valid: false,

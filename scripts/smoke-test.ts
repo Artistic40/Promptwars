@@ -209,6 +209,38 @@ async function main() {
   for (const s of summaryRes.data.settlements) {
     console.log(`  ${nameById[s.from]} pays ${nameById[s.to]} ${s.amountMinor / 100}`);
   }
+
+  // 7. Test requestId idempotency: posting the same requestId twice creates only one expense
+  const reqId = `smoke-idemp-${Date.now()}`;
+  const idemPayload = {
+    title: 'Idempotency check coffee',
+    amount: '250',
+    category: 'food',
+    expense_date: '2026-12-04',
+    paid_by: amanId,
+    split_type: 'equal',
+    participant_ids: [amanId, riyaId],
+    requestId: reqId,
+  };
+  const firstPost = await api<{ expense: { id: string } }>(
+    `/api/trips/${tripId}/expenses`,
+    { method: 'POST', body: JSON.stringify(idemPayload) },
+    amanId,
+  );
+  const secondPost = await api<{ expense: { id: string } }>(
+    `/api/trips/${tripId}/expenses`,
+    { method: 'POST', body: JSON.stringify(idemPayload) },
+    amanId,
+  );
+  assert(firstPost.status === 201, `Expected 201 on first post, got ${firstPost.status}`);
+  assert(secondPost.status === 200, `Expected 200 on duplicate requestId, got ${secondPost.status}`);
+  assert(
+    firstPost.data.expense.id === secondPost.data.expense.id,
+    'Duplicate requestId must return the exact same expense id',
+  );
+  console.log(
+    `Idempotency check PASSED: first=${firstPost.status} (${firstPost.data.expense.id}), second=${secondPost.status} (${secondPost.data.expense.id})`,
+  );
 }
 
 main().catch((err) => {

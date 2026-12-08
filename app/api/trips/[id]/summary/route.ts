@@ -48,6 +48,7 @@ export async function GET(
 
   const moneyExpenses: MoneyExpense[] = rawExpenses.map((exp) => ({
     id: exp.id,
+    title: exp.title,
     amount_minor: Number(exp.amount_minor),
     category: exp.category,
     expense_date: exp.expense_date,

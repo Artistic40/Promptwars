@@ -30,6 +30,7 @@ export interface MoneyExpenseShare {
 
 export interface MoneyExpense {
   id?: string;
+  title?: string;
   amount_minor: number;
   category: ExpenseCategory;
   expense_date: string; // YYYY-MM-DD

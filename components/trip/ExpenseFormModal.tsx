@@ -60,12 +60,18 @@ export function ExpenseFormModal({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [overrideIds, setOverrideIds] = useState<string[]>([]);
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
+  const [requestId, setRequestId] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setRequestId(
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
     if (editingExpense) {
       setTitle(editingExpense.title);
       setAmountStr((Number(editingExpense.amount_minor) / 100).toString());
@@ -133,12 +139,11 @@ export function ExpenseFormModal({
 
   const parsedTotalMinor = useMemo(() => {
     try {
-      const m = parseAmount(amountStr);
-      return m > 0 ? m : null;
+      return parseAmount(amountStr.trim(), trip.currency);
     } catch {
       return null;
     }
-  }, [amountStr]);
+  }, [amountStr, trip.currency]);
 
   const equalPreviewShares = useMemo(() => {
     if (splitType !== 'equal' || !parsedTotalMinor || selectedIds.length === 0) {
@@ -155,15 +160,18 @@ export function ExpenseFormModal({
     if (splitType !== 'exact' || parsedTotalMinor === null) return null;
     let sum = 0;
     for (const id of selectedIds) {
-      const raw = exactInputs[id] ?? '0';
+      const raw = (exactInputs[id] ?? '').trim();
+      if (raw === '' || raw === '0' || raw === '0.00') {
+        continue;
+      }
       try {
-        sum += parseAmount(raw || '0');
+        sum += parseAmount(raw, trip.currency);
       } catch {
         return null;
       }
     }
     return parsedTotalMinor - sum;
-  }, [splitType, parsedTotalMinor, selectedIds, exactInputs]);
+  }, [splitType, parsedTotalMinor, selectedIds, exactInputs, trip.currency]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -191,7 +199,11 @@ export function ExpenseFormModal({
       }
       sharesPayload = {};
       for (const id of selectedIds) {
-        sharesPayload[id] = parseAmount(exactInputs[id] || '0');
+        const raw = (exactInputs[id] ?? '').trim();
+        sharesPayload[id] =
+          raw === '' || raw === '0' || raw === '0.00'
+            ? 0
+            : parseAmount(raw, trip.currency);
       }
     }
 
@@ -208,7 +220,9 @@ export function ExpenseFormModal({
         participant_ids: splitType === 'equal' ? selectedIds : undefined,
         shares: splitType === 'exact' ? sharesPayload : undefined,
         override: hasOverride,
-        ...(editingExpense ? { version: editingExpense.version } : {}),
+        ...(editingExpense
+          ? { version: editingExpense.version }
+          : { requestId }),
       };
 
       if (editingExpense) {

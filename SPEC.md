@@ -180,3 +180,42 @@ Fixture G, partial split: an expense split among only 2 of 4 people changes only
 - Live URL works for create, join, route editing, expenses, balances, close, and final summary.
 - Demo trip loads in one click.
 - README is complete. .env.example exists. No secrets in the repo.
+
+## SPEC ADDENDUM: HARDENING RULES (these override anything weaker above)
+
+### Money and parsing
+- parseAmount works on the STRING only (regex plus integer arithmetic). Never call parseFloat, Number() or multiply a decimal. Reject empty, "abc", negative, zero, more than the currency's decimals, more than 9 digits before the decimal point, and values with spaces, commas or exponent notation ("1e3").
+- Currency decimals map: INR, USD, EUR, GBP use 2; JPY uses 0. Parsing and display use this map.
+- All calculations use integers only. Add a unit test that scans lib/money source files and fails if it finds parseFloat, toFixed or a division result that is not passed through Math.floor.
+
+### splitEqual
+- Reject an empty participant list. Reject duplicate participant ids. Reject a total of 0 or less. Result shares must sum exactly to total (assert).
+
+### Exact split
+- Reject duplicate participant ids, negative shares, non-integer shares, and shares for people not in the participant list. A share of 0 is allowed only if that person is explicitly in the list. The shares must sum EXACTLY to the total, with a clear error message "Shares add up to X but total is Y".
+
+### Eligibility
+- Dates are plain "YYYY-MM-DD" strings. Do not use the Date object for comparisons anywhere. Both joined_on and left_on are INCLUSIVE.
+- Tests must cover: expense exactly on joined_on (eligible), the day before joined_on (not eligible), exactly on left_on (eligible), the day after left_on (not eligible), and a member with no left_on.
+
+### Balances
+- computeBalances must validate that EVERY expense's shares sum exactly to its amount, and throw a clear error naming the expense if not. Nets must sum to 0 (assert).
+
+### Settlement
+- simplifyDebts guarantees: (1) after applying all payments every member's net becomes exactly 0; (2) at most (number of people with non-zero balance - 1) payments; (3) same input always gives the same output; (4) no one both pays and receives. It does NOT guarantee the global minimum number of payments (that problem is NP-hard). State exactly this in the README.
+- Tie-break: when amounts are equal, pick the member with the smaller id first.
+
+### API rules
+- The payer must be a member of the trip. The amount must be greater than 0.
+- Expense date must be within the trip's start_date and end_date (inclusive), else a clear 400.
+- Creating an expense accepts a client-generated requestId. If the same requestId is seen again for the same trip, return the original expense and do not create a second one (add a unique request_id column to expenses and re-run SQL if needed).
+- The only admin cannot be marked as left. A member cannot be marked left before their joined_on.
+- Join code lookup is case-insensitive and trims spaces. Code generation retries on collision.
+- Names: trim, 1 to 40 characters, and reject a duplicate name inside the same trip (case-insensitive).
+- Closed trips reject all changes to expenses, stops and members with a clear 409.
+- Editing an expense recomputes its shares and re-validates eligibility.
+
+### Tests that MUST exist
+- Parser tests: "2400", "2400.5", "2400.50", "0.01", "0", "-5", "abc", "", "1e3", "1,000", "12.345", "  50  ", very large values, JPY with a decimal.
+- Boundary tests for eligibility (listed above), duplicate-id tests, empty-list tests, tie-break tests, exact-split mismatch tests.
+- A seeded random test (fixed seed, 500 rounds): random members, random expenses and splits, then assert that nets sum to 0, every expense's shares sum to its amount, applying the settlement brings every net to exactly 0, and the payment count is at most (people - 1).

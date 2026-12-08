@@ -20,13 +20,14 @@ export function getCurrencySymbol(currency: string): string {
 export function formatCurrency(amountMinor: number, currency: string): string {
   const symbol = getCurrencySymbol(currency);
   const abs = Math.abs(amountMinor);
-  const raw = formatMinor(abs);
+  const raw = formatMinor(abs, currency);
   const [wholeStr, fracStr] = raw.split('.');
   const formattedWhole = Number(wholeStr).toLocaleString('en-IN');
   const sign = amountMinor < 0 ? '-' : '';
-  return fracStr === '00'
-    ? `${sign}${symbol}${formattedWhole}`
-    : `${sign}${symbol}${formattedWhole}.${fracStr}`;
+  if (!fracStr || fracStr === '00') {
+    return `${sign}${symbol}${formattedWhole}`;
+  }
+  return `${sign}${symbol}${formattedWhole}.${fracStr}`;
 }
 
 export function formatSignedCurrency(amountMinor: number, currency: string): string {

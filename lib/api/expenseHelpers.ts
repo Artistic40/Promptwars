@@ -5,7 +5,7 @@ import {
   validateExact,
 } from '@/lib/money';
 import type { z } from 'zod';
-import type { MemberRow } from './types';
+import type { MemberRow, TripRow } from './types';
 import type { expenseInputSchema } from './validation';
 
 export type ExpenseInput = z.infer<typeof expenseInputSchema>;
@@ -25,11 +25,24 @@ export function prepareExpenseData(
   input: ExpenseInput,
   members: readonly MemberRow[],
   actingMember: MemberRow,
+  trip?: Pick<TripRow, 'currency' | 'start_date' | 'end_date'>,
 ): { ok: true; data: PreparedExpense } | { ok: false; status: number; error: string } {
+  const currency = trip?.currency ?? 'INR';
+
+  if (trip) {
+    if (input.expense_date < trip.start_date || input.expense_date > trip.end_date) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Expense date must be between ${trip.start_date} and ${trip.end_date}.`,
+      };
+    }
+  }
+
   let amountMinor: number;
   if (input.amount !== undefined) {
     try {
-      amountMinor = parseAmount(input.amount);
+      amountMinor = parseAmount(input.amount, currency);
     } catch (err) {
       return {
         ok: false,
@@ -47,7 +60,7 @@ export function prepareExpenseData(
     };
   }
 
-  if (amountMinor <= 0) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
     return {
       ok: false,
       status: 400,
@@ -75,8 +88,15 @@ export function prepareExpenseData(
         error: 'At least one participant is required for equal split.',
       };
     }
-    const uniqueIds = Array.from(new Set(input.participant_ids));
-    for (const id of uniqueIds) {
+    const seen = new Set<string>();
+    for (const id of input.participant_ids) {
+      if (seen.has(id)) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Duplicate participant id: "${id}".`,
+        };
+      }
       if (!memberMap.has(id)) {
         return {
           ok: false,
@@ -84,8 +104,9 @@ export function prepareExpenseData(
           error: `Participant "${id}" is not a member of this trip.`,
         };
       }
+      seen.add(id);
     }
-    participantIds = uniqueIds;
+    participantIds = [...input.participant_ids];
     rawSharesMap = splitEqual(amountMinor, participantIds);
   } else {
     if (!input.shares || Object.keys(input.shares).length === 0) {
@@ -104,7 +125,11 @@ export function prepareExpenseData(
         };
       }
     }
-    const validation = validateExact(amountMinor, input.shares);
+    const validation = validateExact(
+      amountMinor,
+      input.shares,
+      input.participant_ids,
+    );
     if (!validation.valid) {
       return {
         ok: false,

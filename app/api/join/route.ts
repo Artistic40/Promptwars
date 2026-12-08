@@ -26,6 +26,28 @@ export async function POST(req: NextRequest) {
     return jsonError('Invalid join code. Trip not found.', 404);
   }
 
+  const { data: existingMembers, error: existingErr } = await supabase
+    .from('members')
+    .select('id, name')
+    .eq('trip_id', trip.id)
+    .returns<Array<{ id: string; name: string }>>();
+
+  if (existingErr) {
+    return jsonError(existingErr.message, 500);
+  }
+
+  const normalizedName = name.trim().toLowerCase();
+  if (
+    (existingMembers ?? []).some(
+      (m) => m.name.trim().toLowerCase() === normalizedName,
+    )
+  ) {
+    return jsonError(
+      'A member with that name already exists in this trip.',
+      409,
+    );
+  }
+
   const { data: member, error: memberError } = await supabase
     .from('members')
     .insert({

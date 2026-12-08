@@ -55,8 +55,9 @@ export function computeBalances(
     }
 
     if (sharesSum !== expense.amount_minor) {
+      const label = expense.title ?? expense.id ?? 'unknown';
       throw new Error(
-        `Expense shares sum (${sharesSum}) does not match amount_minor (${expense.amount_minor}).`,
+        `Expense "${label}" shares sum (${sharesSum}) does not match amount_minor (${expense.amount_minor}).`,
       );
     }
   }

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   categoryBreakdown,
@@ -24,22 +26,32 @@ function toShares(sharesMap: Record<string, number>) {
 }
 
 describe('parseAmount', () => {
-  it('accepts integer and 1- or 2-decimal strings', () => {
+  it('accepts integer, 1- or 2-decimal strings, 0.01, 9-digit max, and JPY 0-decimal integers', () => {
     expect(parseAmount('2400')).toBe(240000);
     expect(parseAmount('2400.5')).toBe(240050);
     expect(parseAmount('2400.50')).toBe(240050);
-    expect(parseAmount('0')).toBe(0);
-    expect(parseAmount(' 100.05 ')).toBe(10005);
+    expect(parseAmount('0.01')).toBe(1);
+    expect(parseAmount('999999999.99')).toBe(99999999999);
+    expect(parseAmount('1500', 'JPY')).toBe(1500);
+    expect(formatMinor(1500, 'JPY')).toBe('1500');
   });
 
-  it('rejects non-numeric strings, negatives, and >2 decimals', () => {
-    expect(() => parseAmount('abc')).toThrow();
-    expect(() => parseAmount('-100')).toThrow();
-    expect(() => parseAmount('-0.50')).toThrow();
-    expect(() => parseAmount('2400.123')).toThrow();
+  it('rejects empty, "abc", zero, negatives, >2 decimals, spaces, commas, exponents, >9 digits, and JPY decimals', () => {
     expect(() => parseAmount('')).toThrow();
+    expect(() => parseAmount('abc')).toThrow();
+    expect(() => parseAmount('0')).toThrow();
+    expect(() => parseAmount('0.00')).toThrow();
+    expect(() => parseAmount('-5')).toThrow();
+    expect(() => parseAmount('-0.50')).toThrow();
+    expect(() => parseAmount('1e3')).toThrow();
+    expect(() => parseAmount('1,000')).toThrow();
+    expect(() => parseAmount('12.345')).toThrow();
+    expect(() => parseAmount('  50  ')).toThrow();
+    expect(() => parseAmount(' 100.05 ')).toThrow();
+    expect(() => parseAmount('1000000000')).toThrow();
     expect(() => parseAmount('10.')).toThrow();
     expect(() => parseAmount('.50')).toThrow();
+    expect(() => parseAmount('100.5', 'JPY')).toThrow();
   });
 
   it('formats minor units back to decimal string without floats', () => {
@@ -340,5 +352,188 @@ describe('analytics helpers', () => {
       { date: '2026-12-03', totalMinor: 0 },
       { date: '2026-12-04', totalMinor: 120000 },
     ]);
+  });
+});
+
+describe('SPEC ADDENDUM hardening tests', () => {
+  it('source scan: lib/money contains no parseFloat, toFixed, or un-floored division', () => {
+    const moneyDir = path.resolve(__dirname, '..');
+    const files = fs
+      .readdirSync(moneyDir)
+      .filter((f) => f.endsWith('.ts'));
+
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(moneyDir, file), 'utf8');
+      expect(content, `${file} must not use parseFloat`).not.toMatch(/\bparseFloat\b/);
+      expect(content, `${file} must not use toFixed`).not.toMatch(/\btoFixed\b/);
+
+      // Check every line without comments, string literals, or regex literals for bare '/' division not inside Math.floor(...)
+      const lines = content.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]
+          .replace(/\/\/.*$/, '')
+          .replace(/['"`][^'"`\n]*['"`]/g, '""')
+          .replace(/\/[^/\n]+\/[gimsuy]*/g, '');
+        if (/[^/*]\/[^/*=]/.test(line) && !line.includes('Math.floor(')) {
+          throw new Error(
+            `${file}:${i + 1} has division without Math.floor: ${lines[i].trim()}`,
+          );
+        }
+      }
+    }
+  });
+
+  it('boundary tests: eligibility is inclusive on joined_on and left_on', () => {
+    const member: MoneyMember = {
+      id: 'm1',
+      joined_on: '2026-12-02',
+      left_on: '2026-12-04',
+    };
+    const noLeaveMember: MoneyMember = {
+      id: 'm2',
+      joined_on: '2026-12-02',
+      left_on: null,
+    };
+
+    expect(getEligibleMembers([member], '2026-12-01')).toHaveLength(0); // day before joined_on
+    expect(getEligibleMembers([member], '2026-12-02')).toHaveLength(1); // exactly on joined_on
+    expect(getEligibleMembers([member], '2026-12-04')).toHaveLength(1); // exactly on left_on
+    expect(getEligibleMembers([member], '2026-12-05')).toHaveLength(0); // day after left_on
+    expect(getEligibleMembers([noLeaveMember], '2026-12-31')).toHaveLength(1); // no left_on
+  });
+
+  it('duplicate-id and empty-list tests for splitEqual and validateExact', () => {
+    expect(() => splitEqual(1000, [])).toThrow();
+    expect(() => splitEqual(1000, ['a', 'a'])).toThrow();
+    expect(() => splitEqual(0, ['a', 'b'])).toThrow();
+    expect(() => splitEqual(-100, ['a', 'b'])).toThrow();
+
+    const dupParticipants = validateExact(1000, { a: 1000 }, ['a', 'a']);
+    expect(dupParticipants.valid).toBe(false);
+
+    const unlisted = validateExact(1000, { a: 500, b: 500 }, ['a']);
+    expect(unlisted.valid).toBe(false);
+
+    const explicitZero = validateExact(1000, { a: 1000, b: 0 }, ['a', 'b']);
+    expect(explicitZero).toEqual({ valid: true });
+  });
+
+  it('computeBalances throws clear error naming expense on share mismatch', () => {
+    const members: MoneyMember[] = [
+      { id: 'a', joined_on: '2026-12-01', left_on: null },
+    ];
+    expect(() =>
+      computeBalances(members, [
+        {
+          id: 'exp-bad',
+          title: 'Broken Taxi',
+          amount_minor: 500,
+          category: 'transport',
+          expense_date: '2026-12-01',
+          paid_by: 'a',
+          shares: [{ member_id: 'a', share_minor: 400 }],
+        },
+      ]),
+    ).toThrow(/Broken Taxi/);
+  });
+
+  it('tie-break test: simplifyDebts picks smaller member id first when amounts are equal', () => {
+    const settlements = simplifyDebts({
+      m4: -500,
+      m2: -500,
+      m3: 500,
+      m1: 500,
+    });
+
+    // Largest debtor tie: m2 vs m4 -> m2 first; largest creditor tie: m1 vs m3 -> m1 first
+    expect(settlements).toEqual([
+      { from: 'm2', to: 'm1', amountMinor: 500 },
+      { from: 'm4', to: 'm3', amountMinor: 500 },
+    ]);
+  });
+
+  it('seeded random test (500 rounds): invariants hold for balances and settlements', () => {
+    // Deterministic LCG PRNG
+    let seed = 42_1337;
+    const nextInt = (maxExclusive: number) => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed % maxExclusive;
+    };
+
+    for (let round = 0; round < 500; round++) {
+      const memberCount = 2 + nextInt(7); // 2..8
+      const members: MoneyMember[] = Array.from(
+        { length: memberCount },
+        (_, i) => ({
+          id: `u${i}`,
+          joined_on: '2026-12-01',
+          left_on: null,
+        }),
+      );
+
+      const expenseCount = 1 + nextInt(12);
+      const expenses: MoneyExpense[] = [];
+
+      for (let e = 0; e < expenseCount; e++) {
+        const amountMinor = 100 + nextInt(50000);
+        const paidBy = members[nextInt(memberCount)].id;
+        const partCount = 1 + nextInt(memberCount);
+        const shuffled = [...members].sort(() => nextInt(3) - 1);
+        const participantIds = shuffled.slice(0, partCount).map((m) => m.id);
+
+        const sharesMap = splitEqual(amountMinor, participantIds);
+        const shares = toShares(sharesMap);
+        const shareSum = shares.reduce((acc, s) => acc + s.share_minor, 0);
+        expect(shareSum).toBe(amountMinor);
+
+        expenses.push({
+          id: `r${round}-e${e}`,
+          amount_minor: amountMinor,
+          category: 'other',
+          expense_date: '2026-12-01',
+          paid_by: paidBy,
+          shares,
+        });
+      }
+
+      const balances = computeBalances(members, expenses);
+      const netMap: Record<string, number> = {};
+      let netSum = 0;
+      let nonZeroCount = 0;
+
+      for (const [id, b] of Object.entries(balances)) {
+        netMap[id] = b.netMinor;
+        netSum += b.netMinor;
+        if (b.netMinor !== 0) nonZeroCount++;
+      }
+      expect(netSum).toBe(0);
+
+      const settlements = simplifyDebts(netMap);
+      if (nonZeroCount > 0) {
+        expect(settlements.length).toBeLessThanOrEqual(nonZeroCount - 1);
+      } else {
+        expect(settlements.length).toBe(0);
+      }
+
+      // Apply settlement and verify all nets reach 0 and no one both pays and receives
+      const payers = new Set<string>();
+      const receivers = new Set<string>();
+      const postNet = { ...netMap };
+
+      for (const s of settlements) {
+        expect(s.amountMinor).toBeGreaterThan(0);
+        payers.add(s.from);
+        receivers.add(s.to);
+        postNet[s.from] += s.amountMinor;
+        postNet[s.to] -= s.amountMinor;
+      }
+
+      for (const p of payers) {
+        expect(receivers.has(p)).toBe(false);
+      }
+      for (const val of Object.values(postNet)) {
+        expect(val).toBe(0);
+      }
+    }
   });
 });

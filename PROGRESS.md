@@ -209,4 +209,68 @@ SUMMARY: {
 - **Failed network requests (>=400):** 0 across 50 tracked requests
 - **Layout breaks / horizontal overflow:** None at `375px` or `1280px`; all 3 Recharts charts rendered cleanly with non-zero dimensions.
 
+---
+
+## Goal 3B: Hardening (SPEC ADDENDUM)
+
+### Summary
+- Hardened `lib/money/` (`parse.ts`, `splits.ts`, `balances.ts`, `types.ts`) with string-only `parseAmount`, `CURRENCY_DECIMALS` (`INR`/`USD`/`EUR`/`GBP` = 2, `JPY` = 0), stricter `splitEqual` and `validateExact`, and expense-naming invariant errors in `computeBalances`.
+- Hardened API routes: HTTP `409` on closed trips (expenses, stops, members), member name trimming/length (`1..40`) and case-insensitive duplicate name rejection per trip, only-admin protection against marking as left, expense date clamping to `[start_date, end_date]`, and `requestId` idempotency on `POST /api/trips/[id]/expenses` backed by `expenses.request_id` (`UNIQUE (trip_id, request_id)`).
+- Updated `DECISIONS.md` and `README.md` with the tightened test notes and exact settlement guarantees.
+- Added parser, source-scan, eligibility boundary, duplicate-id, empty-list, tie-break, and 500-round seeded random tests in `lib/money/__tests__/money.test.ts`.
+
+### Verification Evidence
+
+#### `npm test`
+```text
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > rejects expense dated before member joined_on without override 3ms
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > rejects override=true when requested by a non-admin member 0ms
+ ✓ lib/api/__tests__/api-validation.test.ts > prepareExpenseData (API eligibility & override) > allows admin override=true and marks ineligible participant with is_override=true 1ms
+ ✓ lib/money/__tests__/money.test.ts > parseAmount > accepts integer, 1- or 2-decimal strings, 0.01, 9-digit max, and JPY 0-decimal integers 4ms
+ ✓ lib/money/__tests__/money.test.ts > parseAmount > rejects empty, "abc", zero, negatives, >2 decimals, spaces, commas, exponents, >9 digits, and JPY decimals 2ms
+ ✓ lib/money/__tests__/money.test.ts > parseAmount > formats minor units back to decimal string without floats 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture A: sample Rajasthan scenario balances, eligibility, totals, and 3-payment settlement 5ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture B: circular debt gives net 0 for everyone and ZERO settlement transactions 1ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture C: rounding 100.00 split among 3 sums exactly to 100.00 (3334, 3333, 3333) 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture D: early leaver with left_on = Day 3 is eligible on Day 3 and ineligible on Day 4 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture E: payer in own split has net equal to amount minus own share (no double count) 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture F: exact split mismatch is rejected with a clear error 1ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC Test Fixtures A-G > Fixture G: partial split among 2 of 4 people changes only those 2 consumed amounts while payer paid counts 1ms
+ ✓ lib/money/__tests__/money.test.ts > analytics helpers > computes categoryBreakdown and dayWiseTrend with 0-filled days 2ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > source scan: lib/money contains no parseFloat, toFixed, or un-floored division 3ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > boundary tests: eligibility is inclusive on joined_on and left_on 1ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > duplicate-id and empty-list tests for splitEqual and validateExact 1ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > computeBalances throws clear error naming expense on share mismatch 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > tie-break test: simplifyDebts picks smaller member id first when amounts are equal 0ms
+ ✓ lib/money/__tests__/money.test.ts > SPEC ADDENDUM hardening tests > seeded random test (500 rounds): invariants hold for balances and settlements 83ms
+
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+```
+
+#### `npm run build`
+```text
+✓ Compiled successfully in 2.6s
+  Running TypeScript ...
+  Finished TypeScript in 6.9s ...
+  ✓ Generating static pages using 11 workers (9/9) in 453ms
+```
+
+#### `npx tsx scripts/smoke-test.ts` (Fixture A + Duplicate `requestId`)
+```text
+◇ injected env (3) from .env.local
+Running smoke test against http://localhost:3000...
+Created trip 8bfe5e96-334f-4cf5-92ce-57e5f4f78245 (joinCode=Z35W6K), Aman=c427d882-3a06-4650-8d0c-958bd778cf51
+Joined Riya, Karan (Day 1) and Neha (Day 4)
+Added Jaipur and middle stop Ajmer
+Ineligible Neha expense rejected (400): Neha is not eligible for an expense on 2026-12-02 (joined on 2026-12-04).
+Non-admin override rejected (403): Only the trip admin can override member eligibility.
+Admin override succeeded (201), deleting test expense before Fixture A...
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (5a6c344c-6742-444f-8c84-e9ee728164f0), second=200 (5a6c344c-6742-444f-8c84-e9ee728164f0)
+```
+
 

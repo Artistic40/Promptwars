@@ -31,6 +31,25 @@ export async function POST(
   }
 
   const supabase = getSupabaseAdmin();
+  const requestId = parsed.data.requestId ?? null;
+
+  // Idempotency check: if requestId was already used for this trip, return the original expense
+  if (requestId) {
+    const { data: existingExp, error: lookupError } = await supabase
+      .from('expenses')
+      .select('*, expense_shares(*)')
+      .eq('trip_id', id)
+      .eq('request_id', requestId)
+      .maybeSingle<ExpenseRow>();
+
+    if (lookupError) {
+      return jsonError(lookupError.message, 500);
+    }
+    if (existingExp) {
+      return NextResponse.json({ expense: existingExp }, { status: 200 });
+    }
+  }
+
   const { data: members, error: membersError } = await supabase
     .from('members')
     .select('*')
@@ -41,7 +60,12 @@ export async function POST(
     return jsonError(membersError?.message ?? 'Failed to load trip members.', 500);
   }
 
-  const prepared = prepareExpenseData(parsed.data, members, auth.ctx.member);
+  const prepared = prepareExpenseData(
+    parsed.data,
+    members,
+    auth.ctx.member,
+    auth.ctx.trip,
+  );
   if (!prepared.ok) {
     return jsonError(prepared.error, prepared.status);
   }
@@ -58,12 +82,29 @@ export async function POST(
       split_type: parsed.data.split_type,
       is_fixed: parsed.data.is_fixed,
       created_by: auth.ctx.member.id,
+      ...(requestId ? { request_id: requestId } : {}),
     })
     .select('*')
     .single<ExpenseRow>();
 
-  if (insertError || !inserted) {
-    return jsonError(insertError?.message ?? 'Failed to create expense.', 500);
+  if (insertError) {
+    // Handle concurrent duplicate requestId race condition
+    if (insertError.code === '23505' && requestId) {
+      const { data: racedExp } = await supabase
+        .from('expenses')
+        .select('*, expense_shares(*)')
+        .eq('trip_id', id)
+        .eq('request_id', requestId)
+        .maybeSingle<ExpenseRow>();
+      if (racedExp) {
+        return NextResponse.json({ expense: racedExp }, { status: 200 });
+      }
+    }
+    return jsonError(insertError.message, 500);
+  }
+
+  if (!inserted) {
+    return jsonError('Failed to create expense.', 500);
   }
 
   const shareRows = prepared.data.shares.map((s) => ({

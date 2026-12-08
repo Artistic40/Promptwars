@@ -26,7 +26,11 @@ export const createTripSchema = z
     start_date: isoDateSchema,
     end_date: isoDateSchema,
     currency: z.string().trim().min(1, 'Currency is required').max(10),
-    creator_name: z.string().trim().min(1, 'Your name is required').max(80),
+    creator_name: z
+      .string()
+      .trim()
+      .min(1, 'Your name is required')
+      .max(40, 'Name must be 40 characters or fewer'),
   })
   .refine((data) => data.end_date >= data.start_date, {
     message: 'end_date must be on or after start_date',
@@ -55,7 +59,11 @@ export const joinTripSchema = z.object({
     .trim()
     .transform((s) => s.toUpperCase())
     .pipe(z.string().regex(/^[A-Z0-9]{6}$/, 'Join code must be 6 letters or digits')),
-  name: z.string().trim().min(1, 'Display name is required').max(80),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Display name is required')
+    .max(40, 'Name must be 40 characters or fewer'),
 });
 
 export const patchMemberSchema = z
@@ -98,7 +106,7 @@ export const reorderStopSchema = z.object({
 
 export const expenseInputSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(160),
-  amount: z.string().trim().min(1).optional(),
+  amount: z.string().min(1).optional(),
   amount_minor: z.number().int().positive().optional(),
   category: expenseCategorySchema,
   expense_date: isoDateSchema,
@@ -108,6 +116,7 @@ export const expenseInputSchema = z.object({
   participant_ids: z.array(z.string().uuid()).optional(),
   shares: z.record(z.string().uuid(), z.number().int().min(0)).optional(),
   override: z.boolean().optional().default(false),
+  requestId: z.string().trim().min(1).max(128).optional(),
 });
 
 export const patchExpenseSchema = expenseInputSchema.extend({

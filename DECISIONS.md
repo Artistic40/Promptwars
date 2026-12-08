@@ -29,3 +29,15 @@
 
 2. **Consistent API field naming**
    - Request bodies use `snake_case` matching `supabase/schema.sql` (`start_date`, `end_date`, `joined_on`, `left_on`, `mode_to_next`, `expense_date`, `paid_by`, `split_type`, `is_fixed`, `participant_ids`), with `joinCode`, `afterStopId`, `stopId`, `newPosition` matching `SPEC.md` endpoint descriptions.
+
+## Goal 3B: Hardening (SPEC ADDENDUM)
+
+1. **Updated stricter `parseAmount` tests**
+   - `parseAmount` in `lib/money/parse.ts` now rejects `"0"`, `"0.00"`, and whitespace-padded strings like `" 100.05 "` or `"  50  "` per the `SPEC ADDENDUM` ("Reject empty, 'abc', negative, zero, ... and values with spaces, commas or exponent notation").
+   - Updated the two previously permissive assertions in `lib/money/__tests__/money.test.ts` to assert that `"0"` and `" 100.05 "` throw.
+
+2. **Unknown currency fallback**
+   - `CURRENCY_DECIMALS` maps `INR`, `USD`, `EUR`, `GBP` to `2` and `JPY` to `0`; any unlisted currency code defaults to `2` decimals.
+
+3. **Closed trip status code**
+   - `requireOpenTrip` now returns HTTP `409` for all mutations on closed trips (expenses, stops, and members).

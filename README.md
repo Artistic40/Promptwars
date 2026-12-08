@@ -34,4 +34,12 @@ A collaborative group trip planner for multi-stop routes, shared expenses, late-
 
 ## Settlement Algorithm Note
 
-Finding the exact minimum number of transactions to settle a group's net balances is an NP-hard problem (reducible from Subset Sum / 3-Partition). TripSplit uses the standard practical greedy algorithm in `simplifyDebts`: repeatedly matching the largest debtor with the largest creditor, which settles all debts in at most $N - 1$ transactions and eliminates circular debts deterministically.
+Finding the exact minimum number of transactions to settle a group's net balances is an NP-hard problem. TripSplit uses the standard practical greedy algorithm in `simplifyDebts`: repeatedly matching the largest debtor with the largest creditor (tie-breaking by smallest member id).
+
+`simplifyDebts` guarantees:
+1. After applying all payments, every member's net balance becomes exactly 0.
+2. At most `(number of people with non-zero balance - 1)` payments are produced.
+3. The same input always produces the exact same output (deterministic tie-breaking).
+4. No member both pays and receives in the settlement plan.
+
+It does **not** guarantee the global minimum number of payments (since that problem is NP-hard).

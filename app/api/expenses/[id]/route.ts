@@ -61,7 +61,12 @@ export async function PATCH(
     return jsonError(membersError?.message ?? 'Failed to load trip members.', 500);
   }
 
-  const prepared = prepareExpenseData(parsed.data, members, auth.ctx.member);
+  const prepared = prepareExpenseData(
+    parsed.data,
+    members,
+    auth.ctx.member,
+    auth.ctx.trip,
+  );
   if (!prepared.ok) {
     return jsonError(prepared.error, prepared.status);
   }

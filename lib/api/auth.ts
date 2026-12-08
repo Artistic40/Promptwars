@@ -104,7 +104,7 @@ export function requireAdmin(member: MemberRow): NextResponse | null {
 
 export function requireOpenTrip(trip: TripRow): NextResponse | null {
   if (trip.status === 'closed') {
-    return jsonError('Trip is closed. Reopen the trip to make changes.', 400);
+    return jsonError('Trip is closed. Reopen the trip to make changes.', 409);
   }
   return null;
 }

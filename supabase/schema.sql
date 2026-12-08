@@ -64,9 +64,11 @@ CREATE TABLE IF NOT EXISTS expenses (
   split_type text NOT NULL CHECK (split_type IN ('equal', 'exact')),
   is_fixed boolean NOT NULL DEFAULT false,
   created_by uuid NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  request_id text NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  version integer NOT NULL DEFAULT 1
+  version integer NOT NULL DEFAULT 1,
+  CONSTRAINT expenses_trip_request_id_unique UNIQUE (trip_id, request_id)
 );
 
 -- 5. Expense Shares

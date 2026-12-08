@@ -6,6 +6,7 @@ import {
   parseJsonBody,
   requireAdmin,
   requireMember,
+  requireOpenTrip,
 } from '@/lib/api/auth';
 import { patchMemberSchema } from '@/lib/api/validation';
 import type { MemberRow } from '@/lib/api/types';
@@ -45,6 +46,11 @@ export async function PATCH(
     return adminError;
   }
 
+  const openError = requireOpenTrip(auth.ctx.trip);
+  if (openError) {
+    return openError;
+  }
+
   const parsed = await parseJsonBody(req, patchMemberSchema);
   if (!parsed.ok) {
     return parsed.response;
@@ -56,6 +62,22 @@ export async function PATCH(
 
   if (nextLeftOn !== null && nextLeftOn < nextJoinedOn) {
     return jsonError('left_on cannot be before joined_on.', 400);
+  }
+
+  if (targetMember.role === 'admin' && nextLeftOn !== null) {
+    const { count: otherAdminsCount, error: adminCountError } = await supabase
+      .from('members')
+      .select('id', { count: 'exact', head: true })
+      .eq('trip_id', targetMember.trip_id)
+      .eq('role', 'admin')
+      .neq('id', id);
+
+    if (adminCountError) {
+      return jsonError(adminCountError.message, 500);
+    }
+    if ((otherAdminsCount ?? 0) === 0) {
+      return jsonError('The only admin cannot be marked as left.', 400);
+    }
   }
 
   const { data: updated, error: updateError } = await supabase
