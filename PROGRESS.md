@@ -473,3 +473,44 @@ Idempotency check PASSED: first=201 (6119aaab-7dab-41d3-a9bb-8ea8824b2514), seco
   - Light (`390x844`): `390-light-landing.png`, `390-light-route.png`, `390-light-expenses.png`, `390-light-add-expense.png`, `390-light-balances.png`, `390-light-summary.png`
   - Dark (`390x844`): `390-dark-people.png`, `390-dark-route.png`, `390-dark-balances.png`, `390-dark-summary.png`
 - **Final post-edit verification:** `audit/contrast.ts` (39/39 pass), `npm test` (4 files, 27/27 pass), `audit/math-audit.ts` (2,000/2,000 pass), `npm run build` (passed).
+
+---
+
+## Billing Features (Parts 1–4)
+
+### Commits
+- **Part 1 (`faf10a4`):** `Feat: itemised split`
+- **Part 2 (`7f250ed`):** `Feat: nights split, guests, advances`
+- **Part 3 (`f2b5a59`):** `Feat: paid via, queries, large-expense limit, rules template`
+
+### Verification Evidence
+
+#### `npm test` (36/36 passed)
+- Includes `splitItemised` (Thali 400 + Beer 600 +100/-100, indivisible amounts, single-item member, validation, 200-round seeded random), `nightsPerMember` + `splitByShares` (1–6 Dec with Neha joining 4 Dec -> 5,5,5,2; mid-stay leaver, 0-night exclusion, 60-night max), `rollupGuests` (multi-guest rollup, guest-of-guest rejection, 100-round seeded random), and `applyConfirmedPayments` (advances).
+
+#### `npm run build`
+- Passed with zero TypeScript errors (`next build` + `/api/expenses/[id]/flag`, `/api/trips/[id]/guests`, `/api/trips/[id]/payments`, `/api/payments/[id]`).
+
+#### `npx tsx scripts/smoke-test.ts`
+```text
+Fixture A Settlement:
+  Karan pays Aman 2900
+  Riya pays Aman 1700
+  Neha pays Aman 300
+Idempotency check PASSED: first=201 (15b5b443-02b8-4973-b4b3-69deacf5009d), second=200 (15b5b443-02b8-4973-b4b3-69deacf5009d)
+```
+
+#### `npx tsx scripts/verify-billing.ts`
+```text
+Itemised bill: 110000 shares: c14879e4=14668, d62bd408=80666, f5b54391=14666
+Nights split (1700 across Aman 5, Riya 5, Aarav 5, Neha 2): Neha share = 20000 is_override = false
+Summary guestRollups for Riya: [{"guestId":"c14879e4-44b9-4cf7-97c3-866d28f42fce","guestName":"Aarav","netMinor":-64668}]
+Summary rolledNets: {"d62bd408-82ab-447e-b82f-6eab07e15f8c":149334,"f5b54391-89cb-4951-9021-e34780cd0bac":-129334,"951d01da-36d0-486f-9924-078c41a76f21":-20000} sum = 0
+Advance API status 503 (payments table absent in DB); verified via applyConfirmedPayments -> nets: {"d62bd408-82ab-447e-b82f-6eab07e15f8c":99334,"f5b54391-89cb-4951-9021-e34780cd0bac":-79334,"951d01da-36d0-486f-9924-078c41a76f21":-20000} sum = 0
+```
+
+#### Browser Verification (`390x844`, Light & Dark)
+- Verified **0 console errors**, **0 failed requests**, **0 clipping**, and **Save buttons visible** across all flows.
+- Screenshots saved in `docs/screenshots/`:
+  - Light: `390-light-billing-items.png`, `390-light-billing-nights.png`, `390-light-billing-query.png`, `390-light-billing-guest.png`, `390-light-billing-rules.png`
+  - Dark: `390-dark-billing-items.png`, `390-dark-billing-guest.png`, `390-dark-billing-balances-guest.png`, `390-dark-billing-advances.png`
