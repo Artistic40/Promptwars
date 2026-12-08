@@ -71,71 +71,60 @@ export async function PATCH(
     return jsonError(prepared.error, prepared.status);
   }
 
-  const { data: updated, error: updateError } = await supabase
-    .from('expenses')
-    .update({
-      title: parsed.data.title,
-      amount_minor: prepared.data.amount_minor,
-      category: parsed.data.category,
-      expense_date: parsed.data.expense_date,
-      paid_by: parsed.data.paid_by,
-      split_type: parsed.data.split_type,
-      is_fixed: parsed.data.is_fixed,
-      items: prepared.data.items ?? null,
-      extra_minor: prepared.data.extra_minor ?? null,
-      stay_from: prepared.data.stay_from ?? null,
-      stay_to: prepared.data.stay_to ?? null,
-      payment_method: parsed.data.payment_method ?? null,
-      updated_at: new Date().toISOString(),
-      version: parsed.data.version + 1,
-    })
-    .eq('id', id)
-    .eq('version', parsed.data.version)
-    .select('*')
-    .maybeSingle<ExpenseRow>();
-
-  if (updateError) {
-    return jsonError(updateError.message, 500);
-  }
-
-  if (!updated) {
-    return jsonError(
-      'This expense was just changed by someone else. Reloaded the latest.',
-      409,
-    );
-  }
-
-  const { error: deleteSharesError } = await supabase
-    .from('expense_shares')
-    .delete()
-    .eq('expense_id', id);
-
-  if (deleteSharesError) {
-    return jsonError(deleteSharesError.message, 500);
-  }
-
   const shareRows = prepared.data.shares.map((s) => ({
-    expense_id: id,
     member_id: s.member_id,
     share_minor: s.share_minor,
     is_override: s.is_override,
   }));
 
-  const { data: insertedShares, error: sharesError } = await supabase
-    .from('expense_shares')
-    .insert(shareRows)
-    .select('*');
+  const { error: rpcError } = await supabase.rpc('update_expense_with_shares', {
+    p_expense_id: id,
+    p_trip_id: existing.trip_id,
+    p_version: parsed.data.version,
+    p_title: parsed.data.title,
+    p_amount_minor: prepared.data.amount_minor,
+    p_category: parsed.data.category,
+    p_expense_date: parsed.data.expense_date,
+    p_paid_by: parsed.data.paid_by,
+    p_split_type: parsed.data.split_type,
+    p_is_fixed: parsed.data.is_fixed,
+    p_items: prepared.data.items ?? null,
+    p_extra_minor: prepared.data.extra_minor ?? null,
+    p_payment_method: parsed.data.payment_method ?? null,
+    p_stay_from: prepared.data.stay_from ?? null,
+    p_stay_to: prepared.data.stay_to ?? null,
+    p_override: parsed.data.override,
+    p_shares: shareRows,
+  });
 
-  if (sharesError) {
-    return jsonError(sharesError.message, 500);
+  if (rpcError) {
+    const msg = rpcError.message ?? 'Failed to update expense.';
+    if (msg.includes('Conflict: version mismatch')) {
+      return jsonError(
+        'This expense was just changed by someone else. Reloaded the latest.',
+        409,
+      );
+    }
+    if (msg.includes('Trip is closed')) {
+      return jsonError('Trip is closed. Reopen the trip to make changes.', 409);
+    }
+    if (msg.includes('not eligible') || msg.includes('not a member')) {
+      return jsonError(msg, 400);
+    }
+    return jsonError(msg, 500);
   }
 
-  return NextResponse.json({
-    expense: {
-      ...updated,
-      expense_shares: insertedShares ?? [],
-    },
-  });
+  const { data: fullUpdated, error: fetchError } = await supabase
+    .from('expenses')
+    .select('*, expense_shares(*)')
+    .eq('id', id)
+    .single<ExpenseRow>();
+
+  if (fetchError || !fullUpdated) {
+    return jsonError(fetchError?.message ?? 'Failed to load updated expense.', 500);
+  }
+
+  return NextResponse.json({ expense: fullUpdated });
 }
 
 export async function DELETE(

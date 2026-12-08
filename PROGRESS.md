@@ -552,3 +552,11 @@ Idempotency check PASSED: first=201 (4e09c612-d884-4dbb-8561-5e99e949b245), seco
   B2 check: pollsObserved=2, title="Poll Survival Dinner", amount="1234.50"
   PASS: Typed #exp-title and #exp-amount survived 10.5s of 4s SWR polling.
   ```
+
+### Step 2 (`B1 + B5`): Atomic `create_expense_with_shares` & `update_expense_with_shares` RPCs
+- Created `supabase/migrations/20261208182500_create_expense_rpc.sql` and wired `POST /api/trips/[id]/expenses` and `PATCH /api/expenses/[id]` to `supabase.rpc(...)`.
+- Applied migration and verified `pg_proc`:
+  ```text
+  Migration 20261208182500_create_expense_rpc.sql applied successfully.
+  pg_proc: [{"proname":"create_expense_with_shares"},{"proname":"update_expense_with_shares"}]
+  ```

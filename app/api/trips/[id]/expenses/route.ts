@@ -70,31 +70,41 @@ export async function POST(
     return jsonError(prepared.error, prepared.status);
   }
 
-  const { data: inserted, error: insertError } = await supabase
-    .from('expenses')
-    .insert({
-      trip_id: id,
-      title: parsed.data.title,
-      amount_minor: prepared.data.amount_minor,
-      category: parsed.data.category,
-      expense_date: parsed.data.expense_date,
-      paid_by: parsed.data.paid_by,
-      split_type: parsed.data.split_type,
-      is_fixed: parsed.data.is_fixed,
-      items: prepared.data.items ?? null,
-      extra_minor: prepared.data.extra_minor ?? null,
-      stay_from: prepared.data.stay_from ?? null,
-      stay_to: prepared.data.stay_to ?? null,
-      payment_method: parsed.data.payment_method ?? null,
-      created_by: auth.ctx.member.id,
-      ...(requestId ? { request_id: requestId } : {}),
-    })
-    .select('*')
-    .single<ExpenseRow>();
+  const shareRows = prepared.data.shares.map((s) => ({
+    member_id: s.member_id,
+    share_minor: s.share_minor,
+    is_override: s.is_override,
+  }));
 
-  if (insertError) {
-    // Handle concurrent duplicate requestId race condition
-    if (insertError.code === '23505' && requestId) {
+  const { data: rpcExpenseId, error: rpcError } = await supabase.rpc(
+    'create_expense_with_shares',
+    {
+      p_trip_id: id,
+      p_title: parsed.data.title,
+      p_amount_minor: prepared.data.amount_minor,
+      p_category: parsed.data.category,
+      p_expense_date: parsed.data.expense_date,
+      p_paid_by: parsed.data.paid_by,
+      p_split_type: parsed.data.split_type,
+      p_is_fixed: parsed.data.is_fixed,
+      p_items: prepared.data.items ?? null,
+      p_extra_minor: prepared.data.extra_minor ?? null,
+      p_payment_method: parsed.data.payment_method ?? null,
+      p_stay_from: prepared.data.stay_from ?? null,
+      p_stay_to: prepared.data.stay_to ?? null,
+      p_created_by: auth.ctx.member.id,
+      p_request_id: requestId,
+      p_override: parsed.data.override,
+      p_shares: shareRows,
+    },
+  );
+
+  if (rpcError) {
+    const msg = rpcError.message ?? 'Failed to create expense.';
+    if (msg.includes('Trip is closed')) return jsonError('Trip is closed. Reopen the trip to make changes.', 409);
+    if (msg.includes('not eligible') || msg.includes('not a member')) return jsonError(msg, 400);
+    if (msg.includes('Trip not found')) return jsonError(msg, 404);
+    if (rpcError.code === '23505' && requestId) {
       const { data: racedExp } = await supabase
         .from('expenses')
         .select('*, expense_shares(*)')
@@ -105,28 +115,17 @@ export async function POST(
         return NextResponse.json({ expense: racedExp }, { status: 200 });
       }
     }
-    return jsonError(insertError.message, 500);
+    return jsonError(msg, 500);
   }
 
-  if (!inserted) {
-    return jsonError('Failed to create expense.', 500);
-  }
+  const { data: fullExpense, error: fetchError } = await supabase
+    .from('expenses')
+    .select('*, expense_shares(*)')
+    .eq('id', rpcExpenseId)
+    .single<ExpenseRow>();
 
-  const shareRows = prepared.data.shares.map((s) => ({
-    expense_id: inserted.id,
-    member_id: s.member_id,
-    share_minor: s.share_minor,
-    is_override: s.is_override,
-  }));
-
-  const { data: insertedShares, error: sharesError } = await supabase
-    .from('expense_shares')
-    .insert(shareRows)
-    .select('*');
-
-  if (sharesError) {
-    await supabase.from('expenses').delete().eq('id', inserted.id);
-    return jsonError(sharesError.message, 500);
+  if (fetchError || !fullExpense) {
+    return jsonError(fetchError?.message ?? 'Failed to load created expense.', 500);
   }
 
   if (
@@ -144,13 +143,5 @@ export async function POST(
       .then(() => undefined);
   }
 
-  return NextResponse.json(
-    {
-      expense: {
-        ...inserted,
-        expense_shares: insertedShares ?? [],
-      },
-    },
-    { status: 201 },
-  );
+  return NextResponse.json({ expense: fullExpense }, { status: 201 });
 }
