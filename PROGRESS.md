@@ -124,3 +124,89 @@ Concurrency test PASSED.
   ✓ Generating static pages using 11 workers (7/7) in 625ms
 ```
 
+---
+
+## Goal 3: UI, Summary and Demo
+
+### Summary
+- Configured `Inter` font and light design system tokens in `app/layout.tsx` and `app/globals.css`.
+- Built reusable UI primitives in `components/ui/`: `Button`, `Input`/`Select`/`Textarea`, `Card`, `Badge`, `Modal`, `Skeleton`/`TripSkeleton`, `EmptyState`, `ToastBanner`.
+- Built client helpers in `lib/client/`: `storage.ts` (`localStorage` session), `api.ts` (`apiFetch` with `x-member-id`), `format.ts` (integer-minor-unit currency formatting).
+- Built Landing page (`app/page.tsx`) with "Try the demo trip", "Create a trip", and "Join with code", plus dedicated `app/join/page.tsx`.
+- Built `app/trip/[id]/page.tsx` and `components/trip/TripWorkspace.tsx` with 4-second SWR polling, mobile bottom tab bar, desktop top tab bar, loading skeletons, empty states, and friendly error/409 toast handling.
+- Built all 5 tabs:
+  - `RouteTab.tsx` (vertical timeline, travel mode picker chip, up/down reorder buttons, add-stop-after, edit with version check, delete middle stops)
+  - `ExpensesTab.tsx` & `ExpenseFormModal.tsx` (date-grouped list, category filters, eligibility greying with reason + admin "Include anyway" override, Equal preview & Exact remaining counter)
+  - `BalancesTab.tsx` & `PeopleTab.tsx` (member cards & settlements from API summary; invite code/link copy & admin join/leave date editor)
+  - `SummaryTab.tsx` (Admin Close trip with confirmation modal & Reopen trip, Total Cost, Per-Person table, Recharts Category Donut / Day-wise Bar / Paid vs Consumed Grouped Bar charts, Settlement cards, and Share Summary clipboard copy)
+
+### Verification Evidence
+
+#### `npm test`
+```text
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+```
+
+#### `npm run build`
+```text
+✓ Compiled successfully in 2.9s
+  Running TypeScript ...
+  Finished TypeScript in 5.7s ...
+  ✓ Generating static pages using 11 workers (9/9) in 558ms
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/demo
+├ ƒ /api/expenses/[id]
+├ ƒ /api/join
+├ ƒ /api/members/[id]
+├ ƒ /api/stops/[id]
+├ ƒ /api/trips
+├ ƒ /api/trips/[id]
+├ ƒ /api/trips/[id]/close
+├ ƒ /api/trips/[id]/expenses
+├ ƒ /api/trips/[id]/reopen
+├ ƒ /api/trips/[id]/stops
+├ ƒ /api/trips/[id]/stops/reorder
+├ ƒ /api/trips/[id]/summary
+├ ○ /join
+└   /trip/[id]
+```
+
+#### `POST /api/demo` + `GET /api/trips/[id]/summary`
+```text
+DEMO: {"tripId":"d059cdc6-7b0b-4232-a238-3bf5feb1122c","memberId":"65b647ec-20c6-44cd-ab51-0a0c413a8709","joinCode":"9CDJBT"}
+SUMMARY: {
+  "totalCostMinor": 2250000,
+  "balances": {
+    "65b647ec-20c6-44cd-ab51-0a0c413a8709": { "paidMinor": 1260000, "consumedMinor": 700000, "netMinor": 560000 },
+    "3a6fa92a-0deb-4e1a-92d5-a15d2739771f": { "paidMinor": 560000, "consumedMinor": 700000, "netMinor": -140000 },
+    "ea21691d-0d80-4912-ba98-98d72f31eeef": { "paidMinor": 270000, "consumedMinor": 700000, "netMinor": -430000 },
+    "75ef4824-ae01-453f-bb79-e3fa28f47eae": { "paidMinor": 160000, "consumedMinor": 150000, "netMinor": 10000 }
+  },
+  "settlements": [
+    { "from": "ea21691d-0d80-4912-ba98-98d72f31eeef", "to": "65b647ec-20c6-44cd-ab51-0a0c413a8709", "amountMinor": 430000 },
+    { "from": "3a6fa92a-0deb-4e1a-92d5-a15d2739771f", "to": "65b647ec-20c6-44cd-ab51-0a0c413a8709", "amountMinor": 130000 },
+    { "from": "3a6fa92a-0deb-4e1a-92d5-a15d2739771f", "to": "75ef4824-ae01-453f-bb79-e3fa28f47eae", "amountMinor": 10000 }
+  ],
+  "categoryBreakdownMinor": { "stay": 900000, "food": 560000, "transport": 480000, "activities": 150000, "shopping": 160000, "other": 0 },
+  "dayWiseTrend": [
+    { "date": "2026-12-01", "totalMinor": 1260000 },
+    { "date": "2026-12-02", "totalMinor": 240000 },
+    { "date": "2026-12-03", "totalMinor": 150000 },
+    { "date": "2026-12-04", "totalMinor": 120000 },
+    { "date": "2026-12-05", "totalMinor": 160000 },
+    { "date": "2026-12-06", "totalMinor": 320000 }
+  ]
+}
+```
+
+#### Browser Verification (375x812 & 1280x800)
+- Visited `http://localhost:3000`, clicked "Try the demo trip", and visited all 5 tabs (`Route`, `Expenses` + `Add expense` modal, `Balances`, `People`, `Summary`) at both `375x812` and `1280x800`.
+- **Console errors:** 0
+- **Failed network requests (>=400):** 0 across 50 tracked requests
+- **Layout breaks / horizontal overflow:** None at `375px` or `1280px`; all 3 Recharts charts rendered cleanly with non-zero dimensions.
+
+
